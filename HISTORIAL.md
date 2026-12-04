@@ -1,5 +1,12 @@
 # Historial: Inspector (antes «Tubo Hallazgos»)
 
+## 2026/12/04 (10): propulsor del vacío rediseñado, sin rejillas (Claude Code)
+
+- A Juan Pablo no le gustaron las rejillas (anillos y rayos). Ahora, sin aire, cada ducto se vuelve una cápsula
+  propulsora: cúpula lisa del color del casco con un punto de acento tapando la admisión, y tobera de campana en
+  titanio pulido (convergente–divergente) con borde de acento, garganta de plasma y cono interior que brilla con el
+  empuje. Revisado en el hangar de Europa con Vórtice, Halcón y Topo.
+
 ## 2026/12/04 (9): física según el lugar: hélices solo donde hay aire (Claude Code)
 
 - Observación de un ingeniero aeroespacial (compañero de Juan Pablo): las hélices no tienen sentido en el espacio.

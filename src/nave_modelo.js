@@ -392,17 +392,26 @@ TH.NaveModelo = (function () {
       crearLlama(piv, rI * 0.95, -h * 0.5, o.apagaEnAla);
       const gl = TH.glow(m.color_estela, rI * 4); gl.position.y = -h * 0.5 - rI * 0.6; gl.userData.apaga = !!o.apagaEnAla; piv.add(gl); motores.push(gl);
       const salida = new THREE.Object3D(); salida.position.y = -h * 0.5 - 0.02; piv.add(salida);
-      // Propulsor iónico para el vacío: rejilla de aceleración (anillos), núcleo de plasma y garganta.
-      const ionico = new THREE.Group(); ionico.position.y = h * 0.1; ionico.visible = false; piv.add(ionico);
+      // Propulsor para el vacío: el ducto se vuelve una cápsula propulsora limpia. Adelante, una cúpula lisa del color
+      // del casco tapa la admisión (sin aire no hay nada que aspirar); atrás, una tobera de campana en titanio pulido
+      // con el núcleo de plasma brillando en la garganta.
+      const ionico = new THREE.Group(); ionico.visible = false; piv.add(ionico);
       const mPl = new THREE.MeshBasicMaterial({ color: m.color_estela, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
       const mPl2 = mPl.clone();
-      const nucleo = new THREE.Mesh(new THREE.CircleGeometry(rI * 0.55, 32), mPl); nucleo.rotation.x = Math.PI / 2; ionico.add(nucleo);
-      [0.92, 0.7, 0.48].forEach((f, j) => {
-        const an = new THREE.Mesh(new THREE.TorusGeometry(rI * f, rI * 0.035, 6, 40), j === 0 ? titanio : oscuro);
-        an.rotation.x = Math.PI / 2; an.position.y = -j * h * 0.06; ionico.add(an);
-      });
-      for (let k = 0; k < 6; k++) { const ra = new THREE.Mesh(new THREE.BoxGeometry(rI * 1.8, h * 0.03, rI * 0.04), oscuro); ra.rotation.y = k * Math.PI / 6; ionico.add(ra); }
-      const garganta = new THREE.Mesh(new THREE.CylinderGeometry(rI * 0.5, rI * 0.8, h * 0.5, 28, 1, true), mPl2); garganta.position.y = -h * 0.3; ionico.add(garganta);
+      const matCupula = new THREE.MeshStandardMaterial({ color: m.color_casco, metalness: 0.35, roughness: 0.28, envMapIntensity: 1.2, side: THREE.DoubleSide });
+      const perfCup = [];
+      for (let k = 0; k <= 12; k++) { const a = k / 12 * Math.PI / 2; perfCup.push(new THREE.Vector2(rI * 1.01 * Math.cos(a), h * 0.47 + rI * 0.5 * Math.sin(a))); }
+      const cupula = new THREE.Mesh(new THREE.LatheGeometry(perfCup.reverse(), 40), matCupula); ionico.add(cupula);
+      const pin = new THREE.Mesh(new THREE.SphereGeometry(rI * 0.09, 16, 10), acento); pin.position.y = h * 0.47 + rI * 0.49; ionico.add(pin);
+      // tobera de campana (convergente–divergente) que asoma por la salida del ducto
+      const y0 = -h * 0.42, perfTob = [[rI * 0.7, y0], [rI * 0.5, y0 - h * 0.1], [rI * 0.42, y0 - h * 0.16], [rI * 0.5, y0 - h * 0.26], [rI * 0.66, y0 - h * 0.42], [rI * 0.8, y0 - h * 0.58], [rI * 0.84, y0 - h * 0.62]]
+        .map(([r, y]) => new THREE.Vector2(r, y));
+      const matTob = new THREE.MeshStandardMaterial({ color: 0xc9d4e0, metalness: 0.95, roughness: 0.18, envMapIntensity: 1.8, side: THREE.DoubleSide });
+      const tobera = new THREE.Mesh(new THREE.LatheGeometry(perfTob, 40), matTob); ionico.add(tobera);
+      const bordeTob = new THREE.Mesh(new THREE.TorusGeometry(rI * 0.84, rI * 0.025, 8, 40), acento); bordeTob.rotation.x = Math.PI / 2; bordeTob.position.y = y0 - h * 0.62; ionico.add(bordeTob);
+      // plasma: garganta incandescente y cono interior que se alarga con el empuje
+      const garg = new THREE.Mesh(new THREE.CircleGeometry(rI * 0.42, 32), mPl); garg.rotation.x = Math.PI / 2; garg.position.y = y0 - h * 0.16; ionico.add(garg);
+      const conoPl = new THREE.Mesh(new THREE.CylinderGeometry(rI * 0.4, rI * 0.78, h * 0.46, 32, 1, true), mPl2); conoPl.position.y = y0 - h * 0.39; ionico.add(conoPl);
       ionico.userData.mat = [mPl, mPl2];
       ductos.push({ piv, rotor, disco, salida, ionico, inclina: !fija, apagaEnAla: !!o.apagaEnAla, op: [0.2, 0.78] });
       return { soporte, piv };
