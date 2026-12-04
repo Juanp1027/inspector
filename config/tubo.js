@@ -1,7 +1,8 @@
 // Generación procedural de las rutas vastas planetarias / espaciales, arcos naturales y portales.
 CONFIG.tubo = {
   semilla: 101,
-  largo_total_m: 1040,                // sectores más largos y vastos para aprovechar el vuelo en Modo Ala
+  largo_total_m: 2600,                // largo de cada sector (antes 1040: Juan Pablo los sentía muy cortos)
+  largo_referencia_m: 1040,           // largo con el que se calibraron rocas, asteroides y portales: se escalan solos
   paso_muestreo_m: 1,
   segmentos_anillo: 40,
   radio_base_m: 5.5,

@@ -206,8 +206,9 @@ TH.Hallazgos = (function () {
         grupo.add(g);
         celdas.push({ p, tan: r.tan[i].clone(), malla: g, inM, k, vivo: true });
       };
-      for (let c = 1; c <= CE.por_ruta_principal; c++) {
-        const s = 85 + (tubo.L - 200) * (c - 0.4) / CE.por_ruta_principal;
+      const nCel = Math.round(CE.por_ruta_principal * Math.max(1, tubo.L / (CONFIG.tubo.largo_referencia_m || 1040)));
+      for (let c = 1; c <= nCel; c++) {
+        const s = 85 + (tubo.L - 200) * (c - 0.4) / nCel;
         ponerCelda(main, 0, s / ds);
       }
     }

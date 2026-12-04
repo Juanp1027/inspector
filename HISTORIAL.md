@@ -1,5 +1,14 @@
 # Historial: Inspector (antes «Tubo Hallazgos»)
 
+## 2026/12/04 (6): sectores 2,5 veces más largos (Claude Code)
+
+- Juan Pablo: «están demasiado cortos los mundos». `largo_total_m` pasa de 1040 a 2600 m (`config/tubo.js`); cada
+  mundo puede tener su propio largo con `abierto.largo_m`.
+- Rocas, cristales, estalactitas, asteroides y portales se escalan solos con el largo (`largo_referencia_m`), para
+  que no quede vacío. Hay más oleadas porque salen cada 48 m.
+- Puntaje recalibrado: tiempo de referencia 330 s y rangos/estrellas ×2.
+- Armar un sector tarda 1,3–2,2 s (antes ~1,3 s); los cuadros por segundo no cambian.
+
 ## 2026/12/04 (5): los mundos cambiaban solos (Claude Code)
 
 - Causa: la radio FrSky Taranis de Juan Pablo conectada al PC. El navegador la ve como mando y su eje 0 reposa en −1

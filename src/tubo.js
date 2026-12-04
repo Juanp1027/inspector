@@ -15,9 +15,12 @@ TH.Tubo = (function () {
     r.n = n;
   }
 
+  // Cuánto más largo es el sector que el largo de calibración (para repartir rocas y asteroides igual de densos)
+  const escalaLargo = tubo => Math.max(1, (tubo.L || CONFIG.tubo.largo_total_m) / (CONFIG.tubo.largo_referencia_m || 1040));
+
   function generar(cfg, semilla, mundo) {
     const AB = mundo.abierto, cabF = AB ? AB.cabeceo_factor : 0.45;
-    const rnd = TH.rng(semilla), ds = cfg.paso_muestreo_m, L = cfg.largo_total_m, tr = cfg.tramos;
+    const rnd = TH.rng(semilla), ds = cfg.paso_muestreo_m, L = (AB && AB.largo_m) || cfg.largo_total_m, tr = cfg.tramos;
     const tramos = [{ tipo: "recto", largo: cfg.inicio_recto_m, s0: 0 }];
     let s = cfg.inicio_recto_m, yawPlan = 0;
     const fin = L - cfg.final_recto_m;
@@ -127,7 +130,7 @@ TH.Tubo = (function () {
   function prepararEspacio(tubo, semilla) {
     const AB = tubo.mundo.abierto, main = tubo.ramales[0], rnd = TH.rng(semilla * 5 + 23);
     const ab = tubo.ab = { cfg: AB, modo: "espacio", asteroides: [] };
-    const cant = AB.asteroides_ruta || 76;
+    const cant = Math.round((AB.asteroides_ruta || 76) * escalaLargo(tubo));
     for (let k = 0; k < cant; k++) {
       const s = 58 + rnd() * (tubo.L - 135), i = Math.min(main.n - 2, Math.round(s / tubo.ds));
       const ang = rnd() * Math.PI * 2, dist = 5.2 + rnd() * 34;
@@ -586,13 +589,13 @@ TH.Tubo = (function () {
         color: AB.color_cristal, emissive: AB.color_cristal, emissiveIntensity: ab.modo === "caverna" ? 0.85 : 0.48,
         roughness: 0.22, metalness: 0.65, flatShading: true
       });
-      const nRocas = T.rocas_cantidad || 0;
+      const fL = escalaLargo(tubo), nRocas = Math.round((T.rocas_cantidad || 0) * fL);
       for (let v = 0; v < 4; v++) poblar(Math.round(nRocas / 4), rocaGeo(v + 1, { color: AB.color_roca, detalle: 3, crateres: 3 }), matRocaD, 0.5, 1.3, 1.0, 5.0, false);
-      poblar(T.cristales_cantidad || 0, new THREE.OctahedronGeometry(1, 0), matCris, 1.8, 4.2, 0.8, 2.8, false);
+      poblar(Math.round((T.cristales_cantidad || 0) * fL), new THREE.OctahedronGeometry(1, 0), matCris, 1.8, 4.2, 0.8, 2.8, false);
 
       if (ab.modo === "caverna") {
         // Estalactitas gigantes colgando de la bóveda subterránea y cristales bioluminiscentes en el techo
-        poblar(T.estalactitas_cantidad || 220, new THREE.ConeGeometry(0.85, 2.4, 6), matRoca, 2.2, 5.8, 1.4, 3.6, true);
+        poblar(Math.round((T.estalactitas_cantidad || 220) * fL), new THREE.ConeGeometry(0.85, 2.4, 6), matRoca, 2.2, 5.8, 1.4, 3.6, true);
         poblar(90, new THREE.OctahedronGeometry(0.9, 0), matCris, 1.6, 3.2, 0.9, 2.0, true);
       }
     } else {
