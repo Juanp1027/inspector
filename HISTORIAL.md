@@ -1,5 +1,13 @@
 # Historial: Inspector (antes «Tubo Hallazgos»)
 
+## 2026/12/04 (11): Rayo sin ventilador y naves sin pixelado (Claude Code)
+
+- Rayo: se quitó el ventilador dorsal redondo con rejilla; lomo liso. Chevron en gris claro (#b9c4d1): el blanco
+  puro se quemaba con el resplandor.
+- Pixelado en todas las naves: la sombra del sol (texeles de ~12 cm) caía sobre el casco y se veía en cuadritos.
+  Ahora la nave proyecta sombra al suelo pero no la recibe sobre sí misma; sombra del sol a 2048 px con normalBias.
+- Mallas más finas (fuselaje 112×30 por tramo, alas 40×36) para que los bordes de los colores queden lisos.
+
 ## 2026/12/04 (10): propulsor del vacío rediseñado, sin rejillas (Claude Code)
 
 - A Juan Pablo no le gustaron las rejillas (anillos y rayos). Ahora, sin aire, cada ducto se vuelve una cápsula

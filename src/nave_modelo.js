@@ -40,7 +40,7 @@ TH.NaveModelo = (function () {
   function loft(secs, o) {
     o = o || {};
     secs = secs.map(s => Object.assign({ x: 0, y: 0, nt: 2.3, nb: 2.3 }, s));
-    const nV = o.nV || 64, porTramo = o.porTramo || 18, nS = secs.length, nU = (nS - 1) * porTramo;
+    const nV = o.nV || 112, porTramo = o.porTramo || 30, nS = secs.length, nU = (nS - 1) * porTramo;
     const cA = new THREE.Color(o.colArriba || 0xffffff), cB = new THREE.Color(o.colAbajo || o.colArriba || 0xffffff);
     const pos = [], col = [], idx = [], anillos = [];
     const muestra = (u, th) => {
@@ -76,7 +76,7 @@ TH.NaveModelo = (function () {
   function alaGeo(sg, secs, o) {
     o = o || {};
     const xa = o.xa || 0, xb = o.xb === undefined ? 1 : o.xb, s0 = o.s0 || 0, s1 = o.s1 === undefined ? 1 : o.s1;
-    const nC = o.nC || 24, nS = o.nS || 22;
+    const nC = o.nC || 40, nS = o.nS || 36; // más fino: bordes de color lisos
     const yt = xc => 5 * (0.2969 * Math.sqrt(Math.max(0, xc)) - 0.126 * xc - 0.3516 * xc * xc + 0.2843 * xc * xc * xc - 0.1036 * xc * xc * xc * xc);
     const bruto = [];
     for (let i = 0; i <= nC; i++) { const xc = lerp(xa, xb, 0.5 - 0.5 * Math.cos(Math.PI * i / nC)); bruto.push([xc, yt(xc)]); }
@@ -216,7 +216,8 @@ TH.NaveModelo = (function () {
     let fusPrin = null;
     const ductos = [], luces = [], motores = [], llamas = [], puntas = [];
     const actuadores = [], compuertasVtol = [], alerones = [], iris = [], bielas = [];
-    const malla = (geom, mat, padre) => { const me = new THREE.Mesh(geom, mat); me.castShadow = true; me.receiveShadow = true; (padre || g).add(me); return me; };
+    // la nave proyecta sombra al suelo, pero no recibe la del sol sobre sí misma: con texeles de ~12 cm se veía pixelada
+    const malla = (geom, mat, padre) => { const me = new THREE.Mesh(geom, mat); me.castShadow = true; me.receiveShadow = false; (padre || g).add(me); return me; };
     const dosTonos = { colArriba: colCasco, colAbajo: colBajo, colTapa: colOsc };
 
     // ---------- fuselaje + tiras de luz a ras + cabina
@@ -533,7 +534,7 @@ TH.NaveModelo = (function () {
       escapePopa(0, 0.14 * R, 0.501 * L, 0.2 * R, 0.16 * R);
 
     } else if (arq === "rayo_stealth") {
-      // 3. RAYO · furtivo de aristas vivas: ventilador de sustentación dorsal con compuertas, tobera trasera vectorial,
+      // 3. RAYO · furtivo de aristas vivas: lomo liso, tobera trasera vectorial,
       //    ala trapezoidal, derivas en V abiertas y estabilizadores.
       const f = fuselaje([
         { z: -0.52 * L, w: 0, ht: 0, hb: 0 },
@@ -559,14 +560,7 @@ TH.NaveModelo = (function () {
         deriva(sg, sg * 0.62 * R, 0.2 * R, 0.19 * L, 1.45 * R, 0.24 * L, 0.08 * L, 0.2 * L, 0.55);
       });
       estabilizador(0.02 * R, 0.6 * R, 1.95 * R, 0.29 * L, 0.18 * L, 0.06 * L, 0.15 * L, 0);
-      // ventilador dorsal de sustentación, fijo y siempre a la vista (sin compuertas: a Juan Pablo lo confundían),
-      // con una rejilla de lamas finas encima, como una toma de aire.
-      motor(g, new V(0, 0.1 * R, 0.0), { r: rn * 0.84, h: 0.95 * R, lados: 40, inclina: false, apagaEnAla: true, desfase: 0 });
-      for (let i = -2; i <= 2; i++) {
-        const zz = i * rn * 0.32, an = 2 * Math.sqrt(Math.max(0, (rn * 0.8) ** 2 - zz * zz));
-        const lama = new THREE.Mesh(new THREE.BoxGeometry(an, rn * 0.05, rn * 0.1), carbono);
-        lama.position.set(0, 0.6 * R, zz); lama.rotation.x = 0.35; g.add(lama);
-      }
+      // (sin ventilador dorsal: lomo liso; la sustentación en vuelo estacionario la dan la tobera trasera y el empuje vectorial)
       const tP = toberaVectorial(g, new V(0, 0.0, 0.42 * L), R * 0.46, ln * 0.9);
       [-1, 1].forEach(sg => actuador(g, new V(sg * 0.55 * R, 0.25 * R, 0.3 * L), tP.piv, new V(sg * R * 0.4, -ln * 0.3, -R * 0.15), 0.006));
 

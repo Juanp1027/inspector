@@ -92,11 +92,11 @@
 
     luzSol = new THREE.DirectionalLight(0xffffff, 0);
     luzSol.castShadow = true;
-    luzSol.shadow.mapSize.set(1024, 1024);
+    luzSol.shadow.mapSize.set(2048, 2048);
     luzSol.shadow.camera.near = 10; luzSol.shadow.camera.far = 280;
     luzSol.shadow.camera.left = -65; luzSol.shadow.camera.right = 65;
     luzSol.shadow.camera.top = 65; luzSol.shadow.camera.bottom = -65;
-    luzSol.shadow.bias = -0.0008;
+    luzSol.shadow.bias = -0.0008; luzSol.shadow.normalBias = 0.02;
     scene.add(luzSol, luzSol.target);
 
     cam = new THREE.PerspectiveCamera(C.camara.tercera.fov_grados, 1, C.camara.cerca_m, C.camara.lejos_m);

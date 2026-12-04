@@ -61,7 +61,7 @@ CONFIG.naves = {
   rayo: {
     nombre: "Rayo",
     rol: "Interceptor · Furtivo",
-    uso: "Ventilador dorsal fijo, tobera vectorial trasera y cola afilada.",
+    uso: "Lomo liso, tobera vectorial trasera y cola afilada.",
     dificultad: 3,
     masa_kg: 0.98, empuje_peso: 3.55, inclinacion_max_grados: 48,
     tau_actitud_s: 0.055, giro_actitud_max_grados_s: 540, tau_motor_s: 0.045, tau_rumbo_s: 0.085,
@@ -79,7 +79,7 @@ CONFIG.naves = {
     sonido: { frecuencia_min_Hz: 230, frecuencia_max_Hz: 660 },
     modelo: {
       arquitectura: "rayo_stealth", palas: 14, palas_forma: "trapecio",
-      esquema: { patron: "furtivo", franja: "#e8eef5" },
+      esquema: { patron: "furtivo", franja: "#b9c4d1" },
       escala: 0.98, largo_fuselaje_m: 0.74, ancho_fuselaje_m: 0.13,
       envergadura_ala_m: 0.50, diedro_grados: 2,
       ducto_radio_m: 0.052, ducto_alto_m: 0.092, inclinacion_ducto_max_grados: 90,
