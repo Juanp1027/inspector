@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Inspector</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo:wght@400;700;800&family=Chivo+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="src/estilo.css">
+</head>
+<body>
+<div id="view"></div>
+<div id="vignette"></div>
+<canvas id="hud"></canvas>
+
+<div id="menu" class="overlay">
+  <div class="card">
+    <div class="eyebrow">Inspección de tubería · prototipo web</div>
+    <h1>Inspector</h1>
+    <p>Vuela por dentro del tubo: despacio como cuadricóptero, rápido como ala. Inspecciona las grietas, la corrosión,
+      las fugas y las obstrucciones (de cerca y estable sacas nota A) y elimínalas seguidas para subir la racha.
+      Tocar las paredes gasta batería: la batería es tu vida.</p>
+    <div class="grid">
+      <fieldset><legend>Nave</legend><div id="naves" class="seg cards"></div></fieldset>
+      <fieldset><legend>Vuelo</legend>
+        <div class="f wide"><label>Mundo</label><div class="seg" id="segMundo"></div><div class="note" id="mundoDesc"></div></div>
+        <div class="f"><label>Cámara</label><div class="seg" id="segCam"><button type="button" data-v="tercera">Tercera persona</button><button type="button" data-v="fpv">FPV</button></div></div>
+        <div class="f"><label for="semilla">Semilla del tubo</label><input id="semilla" type="number" min="0" step="1"></div>
+        <div class="row"><button type="button" id="btnAzar">Tubo al azar</button></div>
+        <div class="keys" id="ayuda"></div>
+        <div class="note" id="padEstado">Sin control: conecta uno y mueve un stick, o usa teclado y ratón.</div>
+      </fieldset>
+    </div>
+    <div class="row"><button type="button" class="primary" id="btnIniciar">Iniciar</button></div>
+  </div>
+</div>
+
+<div id="pausa" class="overlay" hidden>
+  <div class="card" style="max-width:420px">
+    <div class="eyebrow">Pausa</div>
+    <h1>En espera</h1>
+    <div class="row"><button type="button" class="primary" id="btnSeguir">Continuar</button><button type="button" id="btnReiniciar">Reiniciar</button><button type="button" id="btnMenu">Cambiar nave</button></div>
+  </div>
+</div>
+
+<div id="fin" class="overlay" hidden>
+  <div class="card" style="max-width:620px">
+    <div class="eyebrow" id="finOjo"></div>
+    <h1 id="finTitulo"></h1>
+    <p id="finTexto"></p>
+    <div class="stats" id="finStats"></div>
+    <div id="finTabla"></div>
+    <div class="row"><button type="button" class="primary" id="btnOtra">Otra vez</button><button type="button" id="btnMenu2">Cambiar nave</button></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.CONFIG = {};</script>
+<!-- Parámetros editables (unidades en cada archivo) -->
+<script src="config/fisicas.js"></script>
+<script src="config/naves.js"></script>
+<script src="config/controles.js"></script>
+<script src="config/camara.js"></script>
+<script src="config/tubo.js"></script>
+<script src="config/mundos.js"></script>
+<script src="config/hallazgos.js"></script>
+<script src="config/puntaje.js"></script>
+<script src="config/armas.js"></script>
+<script src="config/sonido.js"></script>
+<!-- Código -->
+<script src="src/util.js"></script>
+<script src="src/tubo.js"></script>
+<script src="src/efectos.js"></script>
+<script src="src/nave.js"></script>
+<script src="src/hallazgos.js"></script>
+<script src="src/entrada.js"></script>
+<script src="src/sonido.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/juego.js"></script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+/* Estética de visor del simulador de espacios confinados: verde #8cffc1, rejilla, esquinas de mira y Chivo Mono. */
+:root{
+  color-scheme:dark;
+  --bg:#020605; --panel:#141b19ee; --ink:#e4ebe8; --muted:#97a39f; --line:#2d3a36;
+  --accent:#3fd0c9; --warn:#ffb347; --bad:#ff6b5e; --ok:#6fdc9b; --hud:#8cffc1;
+  --f-display:"Chivo",system-ui,sans-serif; --f-mono:"Chivo Mono",ui-monospace,Consolas,monospace;
+}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-display);overflow:hidden;-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%)}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:16px;box-sizing:border-box;
+  background:radial-gradient(ellipse at 50% 30%, #04140e99, #010605e6 70%), repeating-linear-gradient(0deg, #8cffc10a 0 1px, transparent 1px 4px)}
+.card{position:relative;max-width:1040px;width:100%;display:grid;gap:14px;padding:18px;box-sizing:border-box;
+  background:linear-gradient(180deg,#06140fe8,#030b08f0);border:1px solid #8cffc155;border-radius:4px;
+  box-shadow:0 0 0 1px #000, 0 0 40px #8cffc114, inset 0 0 60px #8cffc10a;backdrop-filter:blur(6px)}
+.card::before,.card::after{content:"";position:absolute;width:22px;height:22px;border:2px solid #8cffc1;pointer-events:none}
+.card::before{top:-2px;left:-2px;border-right:0;border-bottom:0}
+.card::after{bottom:-2px;right:-2px;border-left:0;border-top:0}
+h1{margin:0;font-family:var(--f-mono);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#c9ffe2;text-shadow:0 0 12px #8cffc155;font-size:clamp(1.2rem,2.8vw,1.8rem)}
+p{margin:0;max-width:72ch;line-height:1.45;color:#9fbfb0}
+.eyebrow{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:#8cffc1}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.grid>*{min-width:0}
+fieldset{border:1px solid #8cffc133;border-radius:3px;background:#00140f66;padding:12px;margin:0;display:grid;gap:10px;min-width:0;align-content:start}
+legend{font-family:var(--f-mono);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:#03140d;background:#8cffc1;padding:2px 8px;border-radius:2px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;font-size:.9rem}
+.f.wide{grid-template-columns:minmax(0,1fr)}
+.f label{font-family:var(--f-mono);font-size:.8rem;color:#a9cfbe}
+input{font-family:var(--f-mono);font-size:.9rem;background:#010a07;border:1px solid #8cffc144;color:#c9ffe2;border-radius:2px;padding:6px;width:110px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font-family:var(--f-mono);font-weight:700;font-size:.95rem;letter-spacing:.06em;border-radius:3px;border:1px solid #8cffc144;background:#06160f;color:#c9ffe2;padding:10px 18px;cursor:pointer}
+button.primary{background:#8cffc1;color:#03140d;border-color:#8cffc1;box-shadow:0 0 18px #8cffc155;text-transform:uppercase}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.seg{display:flex;flex-wrap:wrap}
+.seg button{border-radius:0;padding:8px 12px;font-size:.85rem}
+.seg button:first-child{border-radius:3px 0 0 3px} .seg button:last-child{border-radius:0 3px 3px 0}
+.seg button[aria-pressed="true"]{background:#8cffc1;color:#03140d}
+/* Tarjetas de nave (como el menú del simulador): retrato, nombre, uso, dificultad y datos */
+.seg.cards{display:grid;grid-template-columns:1fr;gap:8px}
+.seg.cards button,.seg.cards button:first-child,.seg.cards button:last-child{border-radius:4px;padding:6px 8px 6px 6px;display:grid;grid-template-columns:96px minmax(0,1fr);column-gap:10px;row-gap:2px;align-items:start;text-align:left;background:#05130d;color:#d8f5ea;opacity:.72;min-width:0;letter-spacing:.02em}
+.seg.cards button[aria-pressed="true"]{background:#0b2a1e;opacity:1;outline:2px solid #8cffc1;outline-offset:-2px}
+.seg.cards img{grid-row:1 / span 4;width:96px;height:96px;object-fit:contain;background:linear-gradient(#0e2a2b,#173f3f);border-radius:3px}
+.seg.cards .cn{font-weight:700;font-size:.9rem;line-height:1.15}
+.seg.cards button[aria-pressed="true"] .cn{color:#8cffc1}
+.seg.cards .cr{font-size:.74rem;font-weight:400;opacity:.8;line-height:1.25}
+.seg.cards .cd{display:flex;gap:3px;align-items:center;font-size:.64rem;letter-spacing:.04em;opacity:.8}
+.seg.cards .cd i{display:inline-block;width:14px;height:5px;background:rgba(255,255,255,.15)} .seg.cards .cd i.on{background:#8cffc1}
+.seg.cards dl{display:grid;grid-template-columns:1fr 1fr;gap:1px 8px;margin:2px 0 0;font-size:.68rem;font-weight:400;line-height:1.3}
+.seg.cards dl div{min-width:0;overflow-wrap:anywhere;border-top:1px solid rgba(255,255,255,.07);padding-top:1px}
+.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;font-size:.82rem;color:#9fbfb0;align-items:center}
+kbd{font-family:var(--f-mono);font-size:.72rem;border:1px solid #8cffc133;border-bottom-width:2px;border-radius:3px;padding:1px 6px;background:#010a07;color:#c9ffe2;white-space:nowrap}
+.note{font-size:.8rem;color:#9fbfb0;font-family:var(--f-mono)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.stat{border:1px solid #8cffc133;border-radius:3px;padding:10px;background:#00140f66}
+.stat b{display:block;font-family:var(--f-mono);font-size:1.3rem;color:#c9ffe2;font-variant-numeric:tabular-nums}
+.stat span{font-size:.78rem;color:#9fbfb0}
+#finTabla{display:grid;gap:2px;font-family:var(--f-mono);font-size:.88rem}
+#finTabla div{display:flex;justify-content:space-between;border-bottom:1px solid #8cffc11c;padding:3px 0}
+#finTabla div span{color:#9fbfb0} #finTabla div b{color:#c9ffe2;font-variant-numeric:tabular-nums}
+#finTabla .tot{border-top:1px solid #8cffc1;border-bottom:0;margin-top:4px;padding-top:6px;font-size:1.05rem}
+#finTabla .tot b{color:#8cffc1}
+.padfocus{outline:3px solid #8cffc1!important;outline-offset:2px;box-shadow:0 0 0 6px #8cffc133}
+@media (max-width:520px){ .card{padding:14px} .seg.cards button{grid-template-columns:72px minmax(0,1fr)!important} .seg.cards img{width:72px;height:72px} }

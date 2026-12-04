@@ -1,0 +1,281 @@
+/* Interfaz Aeroespacial Táctica (100% fuente Chakra Petch, geometría biselada a 45° sin cápsulas redondas tipo IA,
+   iconos nativos para Xbox y PlayStation 5 DualSense, y guía visual directa de controles de vuelo tipo dron). */
+:root {
+  color-scheme: dark;
+  --bg: #04070e;
+  --panel: rgba(6, 12, 22, 0.86);
+  --panel-strong: rgba(5, 10, 19, 0.95);
+  --line: rgba(120, 185, 225, 0.26);
+  --cyan: #00f5d4;
+  --blue: #38b6ff;
+  --magenta: #ff3df0;
+  --amber: #ffb347;
+  --gold: #ffe14a;
+  --red: #ff3d71;
+  --green: #3ad968;
+  --ink: #eef8ff;
+  --muted: #8eaabf;
+  --f-ui: "Chakra Petch", sans-serif;
+  --cut-sm: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  --cut-md: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  --cut-lg: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+}
+
+[hidden] { display: none !important; }
+* { box-sizing: border-box; font-family: var(--f-ui); font-variant-numeric: tabular-nums; }
+html, body {
+  height: 100%; margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--f-ui); overflow: hidden; -webkit-user-select: none; user-select: none;
+}
+#view { position: fixed; inset: 0; }
+#view canvas { display: block; width: 100%; height: 100%; }
+#hud { position: fixed; inset: 0; pointer-events: none; }
+
+button {
+  font-family: var(--f-ui); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+  cursor: pointer; border-radius: 0;
+  transition: transform 0.1s ease, background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+button:active { transform: translateY(1px); }
+button:focus-visible { outline: none; }
+
+/* ---------------- Insignias de botones (Xbox / PS5 DualSense / Teclado) ---------------- */
+.btag {
+  display: inline-grid; place-items: center;
+  min-width: 28px; height: 26px; padding: 0 8px;
+  font-family: var(--f-ui); font-size: 0.84rem; font-weight: 700; letter-spacing: 0.04em; line-height: 1;
+  color: #04131c; background: var(--cyan);
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+}
+/* Botones frontales redondos físicos (Xbox A/B/X/Y y PlayStation ✕/○/□/△) */
+.btag.xbox-a, .btag.xbox-b, .btag.xbox-x, .btag.xbox-y,
+.btag.ps-x, .btag.ps-o, .btag.ps-s, .btag.ps-t {
+  clip-path: none; border-radius: 50%; width: 27px; min-width: 27px; height: 27px; padding: 0;
+}
+.btag.xbox-a { background: #3ad968; color: #041b0b; }
+.btag.xbox-b { background: #ff4757; color: #ffffff; }
+.btag.xbox-x { background: #38a6ff; color: #041629; }
+.btag.xbox-y { background: #ffd43b; color: #241a00; }
+
+/* PlayStation 5 DualSense: cápsula oscura mate con símbolo luminoso oficial */
+.btag.ps-x { background: #141c2b; color: #5ca8ff; border: 1.5px solid #5ca8ff; font-size: 0.92rem; }
+.btag.ps-o { background: #26131a; color: #ff6473; border: 1.5px solid #ff6473; font-size: 0.96rem; }
+.btag.ps-s { background: #231329; color: #e87aff; border: 1.5px solid #e87aff; font-size: 0.88rem; }
+.btag.ps-t { background: #102420; color: #3ee0a8; border: 1.5px solid #3ee0a8; font-size: 0.88rem; }
+
+.btag.bumper, .btag.ps-bump { background: #dceaf5; color: #06121e; padding: 0 9px; }
+.btag.trigger, .btag.ps-trig { background: var(--amber); color: #1c0f00; padding: 0 9px; }
+.btag.stick-tag { background: rgba(0, 245, 212, 0.16); color: var(--cyan); border: 1px solid rgba(0, 245, 212, 0.55); clip-path: var(--cut-sm); }
+
+.am-kicker {
+  display: block; font-size: 0.75rem; font-weight: 700;
+  letter-spacing: 0.26em; text-transform: uppercase; color: var(--cyan);
+}
+
+/* Foco táctico angular para navegación con mando Xbox / PS5 / Teclado */
+.menu-sel {
+  border-color: var(--gold) !important;
+  box-shadow: inset 0 0 0 1px var(--gold), 0 0 22px rgba(255, 225, 74, 0.28) !important;
+}
+
+/* ---------------- Portada Táctica Aeroespacial ---------------- */
+.arcade-menu {
+  position: fixed; inset: 0; pointer-events: none;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 16px 26px 14px;
+  background:
+    linear-gradient(180deg, rgba(3, 7, 15, 0.72) 0%, transparent 22%, transparent 62%, rgba(3, 7, 15, 0.86) 100%);
+}
+.arcade-menu header, .arcade-menu footer, .am-ship-picker { pointer-events: auto; }
+
+.am-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.am-brand { border-left: 3px solid var(--cyan); padding-left: 12px; }
+.am-brand h1 {
+  margin: 1px 0 0; font-size: clamp(2.15rem, 4vw, 3.25rem); font-style: italic; font-weight: 700;
+  letter-spacing: 0.14em; line-height: 0.92; color: #ffffff;
+  text-shadow: 0 0 24px rgba(0, 245, 212, 0.42), 0 4px 14px rgba(0, 0, 0, 0.85);
+}
+
+.am-corner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.am-pad {
+  font-size: 0.8rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--muted); background: var(--panel);
+  border: 1px solid var(--line); border-left: 3px solid var(--muted);
+  padding: 8px 13px; clip-path: var(--cut-sm); cursor: pointer;
+}
+.am-pad.on { color: #ffffff; border-color: rgba(0, 245, 212, 0.5); border-left-color: var(--cyan); }
+.am-pad:hover { border-color: var(--cyan); color: #fff; }
+
+.am-icon-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--panel); color: var(--ink);
+  border: 1px solid var(--line); clip-path: var(--cut-sm);
+  padding: 7px 14px; font-size: 0.84rem;
+}
+.am-icon-btn:hover { border-color: var(--cyan); background: rgba(0, 245, 212, 0.12); color: #fff; }
+
+/* Fila 0: Selector Angular de Aeronave */
+.am-ship-picker {
+  align-self: center; margin-top: auto; margin-bottom: 10px;
+  display: inline-flex; align-items: stretch; gap: 0;
+  background: var(--panel); border: 1px solid rgba(0, 245, 212, 0.4);
+  clip-path: var(--cut-md);
+}
+.am-arrow {
+  border: 0; border-right: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04); color: var(--cyan);
+  width: 42px; font-size: 1.05rem;
+}
+.am-arrow:last-child { border-right: 0; border-left: 1px solid rgba(255, 255, 255, 0.1); }
+.am-arrow:hover { background: var(--cyan); color: #04151d; }
+.am-ship-info { text-align: center; min-width: 255px; padding: 7px 18px; }
+.am-ship-role { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--cyan); }
+.am-ship-name { font-size: 1.48rem; font-weight: 700; font-style: italic; letter-spacing: 0.1em; text-transform: uppercase; color: #fff; line-height: 1.08; }
+.am-ship-stats { display: flex; justify-content: center; gap: 14px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; color: var(--muted); margin-top: 2px; }
+.am-ship-stats b { color: var(--gold); }
+
+/* ---------------- Bloque Inferior Táctico ---------------- */
+.am-bottom { display: grid; gap: 9px; justify-items: center; width: 100%; }
+
+.am-stage-bar {
+  display: flex; align-items: stretch; gap: 8px; width: min(820px, 100%);
+}
+.am-stage-arrow {
+  width: 52px; border: 1px solid var(--line); clip-path: var(--cut-sm);
+  background: var(--panel); color: #fff; font-size: 1.25rem;
+}
+.am-stage-arrow:hover { border-color: var(--cyan); color: var(--cyan); background: rgba(0, 245, 212, 0.1); }
+
+.am-stage-card {
+  flex: 1; text-align: left; padding: 10px 20px;
+  background: linear-gradient(90deg, rgba(8, 18, 32, 0.94), rgba(5, 11, 21, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.2); border-left: 4px solid var(--wcol, var(--cyan));
+  clip-path: var(--cut-md); cursor: pointer;
+}
+.am-stage-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.14em; }
+.am-stage-num { color: var(--wcol, var(--cyan)); text-transform: uppercase; }
+.am-stars { color: var(--gold); font-size: 1.05rem; letter-spacing: 0.12em; }
+.am-stage-mid { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 2px 0; }
+.am-stage-name { font-size: clamp(1.4rem, 2.5vw, 1.85rem); font-weight: 700; font-style: italic; letter-spacing: 0.09em; text-transform: uppercase; color: #fff; }
+.am-stage-music { font-size: 0.74rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--amber); }
+.am-stage-desc { font-size: 0.9rem; color: #c4d9eb; line-height: 1.25; }
+
+/* Fila de Acción Principal */
+.am-cta-row {
+  display: flex; align-items: stretch; justify-content: center; gap: 12px; flex-wrap: wrap;
+}
+.am-cam-pill {
+  display: inline-flex; align-items: center; gap: 9px;
+  background: var(--panel); color: var(--ink);
+  border: 1px solid var(--line); clip-path: var(--cut-sm);
+  padding: 9px 18px; font-size: 0.88rem;
+}
+.am-play-btn {
+  display: inline-flex; align-items: center; gap: 12px;
+  padding: 11px 36px; border: 1px solid #88fff0;
+  background: var(--cyan); color: #03131b;
+  clip-path: var(--cut-md);
+  font-size: 1.24rem; font-weight: 700; font-style: italic; letter-spacing: 0.14em;
+  box-shadow: 0 0 26px rgba(0, 245, 212, 0.35);
+}
+.am-play-btn:hover { background: #4dffe6; }
+.am-record { display: inline-flex; align-items: center; font-size: 0.86rem; font-weight: 700; letter-spacing: 0.1em; color: var(--gold); }
+
+/* Panel Directo en Portada: Cómo se vuela el Dron + Poderes (visible sin entrar a submenús) */
+.am-flight-guide {
+  width: min(960px, 100%);
+  background: rgba(4, 9, 18, 0.9);
+  border: 1px solid rgba(120, 185, 225, 0.24);
+  border-top: 2px solid rgba(0, 245, 212, 0.5);
+  clip-path: var(--cut-md);
+  padding: 8px 16px;
+  display: grid; gap: 6px;
+}
+.am-fg-flight {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+  padding-bottom: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+.fg-stick {
+  display: flex; align-items: center; gap: 9px;
+}
+.fg-stick-txt { display: flex; flex-direction: column; line-height: 1.12; }
+.fg-stick-txt strong { font-size: 0.82rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #ffffff; }
+.fg-stick-txt span { font-size: 0.74rem; color: var(--muted); }
+
+.am-quick-bar {
+  display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap;
+}
+.qb-item { display: inline-flex; align-items: center; gap: 7px; font-size: 0.86rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #e4f2fc; }
+
+/* ---------------- Modales Tácticos (Ayuda, Pausa, Fin) ---------------- */
+.am-modal {
+  position: fixed; inset: 0; z-index: 30;
+  display: grid; place-items: center; padding: 18px; overflow-y: auto;
+  background: rgba(2, 6, 13, 0.86);
+  backdrop-filter: blur(7px);
+}
+.am-dialog {
+  width: 100%; background: var(--panel-strong);
+  border: 1px solid rgba(0, 245, 212, 0.45); border-top: 3px solid var(--cyan);
+  clip-path: var(--cut-lg);
+  padding: 24px; display: grid; gap: 15px;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.85);
+}
+.am-dialog.narrow { max-width: 470px; text-align: center; }
+.am-dialog.wide { max-width: 880px; }
+.am-dialog.end { max-width: 650px; }
+.am-dialog h2 { margin: 2px 0 0; font-size: 1.85rem; font-style: italic; text-transform: uppercase; letter-spacing: 0.1em; }
+.am-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.am-powers-showcase { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 9px; }
+.pw-card {
+  background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-left: 3px solid var(--cyan);
+  clip-path: var(--cut-sm); padding: 11px; display: grid; gap: 5px;
+}
+.pw-card-top { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 0.94rem; text-transform: uppercase; color: #fff; }
+.pw-card small { color: var(--muted); font-size: 0.8rem; line-height: 1.3; }
+
+.am-ctrl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.ctrl-col { background: rgba(0, 0, 0, 0.38); border: 1px solid rgba(255, 255, 255, 0.1); clip-path: var(--cut-sm); padding: 13px; display: grid; gap: 6px; }
+.ctrl-col h3 { margin: 0 0 4px; font-size: 0.86rem; font-weight: 700; color: var(--amber); text-transform: uppercase; letter-spacing: 0.14em; }
+.ctrl-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.86rem; border-top: 1px solid rgba(255, 255, 255, 0.07); padding-top: 5px; }
+.ctrl-line span { color: #c8dced; }
+.ctrl-line b { font-size: 0.84rem; letter-spacing: 0.04em; color: #fff; }
+
+.am-menu-list { display: grid; gap: 9px; }
+.am-menu-list.horizontal { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.am-list-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 13px 18px; clip-path: var(--cut-sm); font-size: 1.02rem;
+  background: rgba(255, 255, 255, 0.05); color: var(--ink);
+  border: 1px solid rgba(255, 255, 255, 0.18); border-left: 3px solid transparent;
+}
+.am-list-btn:hover, .am-list-btn.sel {
+  border-color: var(--gold); border-left-color: var(--gold);
+  background: rgba(255, 225, 74, 0.14); color: #fff;
+}
+.am-list-btn.primary {
+  background: var(--cyan); color: #04151d; border-color: #88fff0; font-weight: 700; font-style: italic;
+}
+.am-list-btn.primary.sel { box-shadow: inset 0 0 0 2px var(--gold), 0 0 20px rgba(255, 225, 74, 0.45); }
+
+.am-end-hero { display: flex; align-items: center; gap: 20px; }
+.am-rank-hex {
+  width: 92px; height: 92px; flex-shrink: 0; display: grid; place-items: center;
+  background: rgba(4, 10, 20, 0.95);
+  border: 2px solid var(--rc, var(--cyan)); clip-path: var(--cut-md);
+}
+.am-rank-hex span { font-size: 3.1rem; font-weight: 700; font-style: italic; color: var(--rc, var(--cyan)); line-height: 1; }
+.am-end-stars { font-size: 1.45rem; color: var(--gold); letter-spacing: 0.15em; margin: 2px 0; }
+.am-end-hero p { margin: 2px 0 0; font-size: 0.9rem; color: var(--muted); }
+
+.am-stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.am-stat { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); clip-path: var(--cut-sm); padding: 10px; text-align: center; }
+.am-stat b { display: block; font-size: 1.32rem; font-weight: 700; color: #fff; }
+.am-stat span { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+
+@media (max-width: 760px) {
+  .arcade-menu { padding: 10px 12px; }
+  .am-fg-flight { grid-template-columns: 1fr; gap: 5px; }
+  .am-stats-row { grid-template-columns: repeat(2, 1fr); }
+}

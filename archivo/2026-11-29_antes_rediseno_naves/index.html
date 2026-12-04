@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>INSPECTOR // Tactical VTOL Combat</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,600;1,700&display=swap">
+<link rel="stylesheet" href="src/estilo.css?v=20261129g">
+</head>
+<body>
+<div id="view"></div>
+<canvas id="hud"></canvas>
+
+<!-- Portada Aeroespacial Táctica (100% fuente Chakra Petch, marcos biselados, compatible con PS5 DualSense, Xbox y Teclado) -->
+<div id="menu" class="arcade-menu">
+  <header class="am-top">
+    <div class="am-brand">
+      <span class="am-kicker">DEEP SPACE &amp; PLANETARY FLIGHT UNIT</span>
+      <h1>INSPECTOR</h1>
+    </div>
+    <div class="am-corner">
+      <button type="button" class="am-pad" id="padEstado" title="Clic para alternar iconos Xbox / PS5">TECLADO + RATÓN</button>
+      <button type="button" class="am-icon-btn" id="btnMusicaMenu">MÚSICA ON</button>
+      <button type="button" class="am-icon-btn" id="btnSonidoMenu">AUDIO ON</button>
+      <button type="button" class="am-icon-btn" id="btnAbrirAyuda"><span id="wrapTagAyuda"></span> CONTROLES</button>
+    </div>
+  </header>
+
+  <!-- Fila 0: Selector de Aeronave VTOL -->
+  <div class="am-ship-picker" id="filaNave" data-fila="0">
+    <button type="button" class="am-arrow" id="btnNaveAnt" aria-label="Nave anterior">◄</button>
+    <div class="am-ship-info">
+      <div class="am-ship-role" id="naveRol"></div>
+      <div class="am-ship-name" id="naveNombre"></div>
+      <div class="am-ship-stats" id="naveStats"></div>
+    </div>
+    <button type="button" class="am-arrow" id="btnNaveSig" aria-label="Nave siguiente">►</button>
+  </div>
+
+  <!-- Bloque inferior con Sector, Botón Despegar y Guía Directa de Vuelo Tipo Dron -->
+  <footer class="am-bottom">
+    <!-- Fila 1: Selector de Sector / Mundo -->
+    <div class="am-stage-bar" id="filaMundo" data-fila="1">
+      <button type="button" class="am-stage-arrow" id="btnNivelAnt" aria-label="Sector anterior">◄</button>
+      <div class="am-stage-card" id="stageCard">
+        <div class="am-stage-top">
+          <span class="am-stage-num" id="mundoNum">SECTOR 01 / 07</span>
+          <span class="am-stars" id="mundoEstrellas">☆☆☆</span>
+        </div>
+        <div class="am-stage-mid">
+          <div class="am-stage-name" id="mundoNombre">MARTE</div>
+          <div class="am-stage-music" id="mundoMusica"></div>
+        </div>
+        <div class="am-stage-desc" id="mundoDesc"></div>
+      </div>
+      <button type="button" class="am-stage-arrow" id="btnNivelSig" aria-label="Siguiente sector">►</button>
+    </div>
+
+    <!-- Fila 2 / 3: Despegar y Cámara -->
+    <div class="am-cta-row">
+      <button type="button" class="am-cam-pill" id="btnCamMenu" data-fila="3">
+        <span id="wrapTagCam"></span> <span id="lblCamMenu">CÁMARA: 3ª PERSONA</span>
+      </button>
+
+      <button type="button" class="am-play-btn" id="btnIniciar" data-fila="2">
+        <span id="wrapTagJugar"></span>
+        <span>INICIAR MISIÓN</span>
+      </button>
+
+      <div class="am-record" id="menuRecord"></div>
+    </div>
+
+    <!-- Guía sencilla en portada: cómo operar el dron (movimiento + altura + cámara) y botones de combate -->
+    <div class="am-flight-guide" id="guiaVueloDirecta">
+      <div class="am-fg-flight" id="guiaVueloSticks"></div>
+      <div class="am-quick-bar" id="barraRapida"></div>
+    </div>
+  </footer>
+</div>
+
+<!-- Modal completo de Controles (PS5 DualSense, Xbox y Teclado) -->
+<div id="modalAyuda" class="am-modal" hidden>
+  <div class="am-dialog wide">
+    <div class="am-dialog-head">
+      <div>
+        <span class="am-kicker">MANUAL DE OPERACIÓN</span>
+        <h2>Vuelo de Dron VTOL y Armamento</h2>
+      </div>
+      <button type="button" class="am-icon-btn sel" id="btnCerrarAyuda"><span id="wrapTagCerrar"></span> CERRAR</button>
+    </div>
+    <div class="am-fg-flight cz-grande" id="ayudaSticks"></div>
+    <div class="am-powers-showcase" id="ayudaPoderes"></div>
+    <div class="am-ctrl-grid" id="ayuda"></div>
+  </div>
+</div>
+
+<!-- Pausa -->
+<div id="pausa" class="am-modal" hidden>
+  <div class="am-dialog narrow">
+    <span class="am-kicker" id="pausaInfo">PAUSA</span>
+    <h2>Misión en Pausa</h2>
+    <div class="am-menu-list" id="listaPausa">
+      <button type="button" class="am-list-btn" id="btnSeguir"><span id="wrapTagSeguir"></span> CONTINUAR</button>
+      <button type="button" class="am-list-btn" id="btnMundoPausa"><span id="pausaMundoAnt">◄</span> SECTOR: <span id="lblMundoPausa">MARTE</span> <span id="pausaMundoSig">►</span></button>
+      <button type="button" class="am-list-btn" id="btnReiniciar">REINICIAR SECTOR</button>
+      <button type="button" class="am-list-btn" id="btnAyudaPausa">VER CONTROLES</button>
+      <button type="button" class="am-list-btn" id="btnMenu">SALIR AL HANGAR</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fin de Sector -->
+<div id="fin" class="am-modal" hidden>
+  <div class="am-dialog end">
+    <div class="am-end-hero">
+      <div class="am-rank-hex" id="finRangoBox">
+        <span id="finRango">S</span>
+      </div>
+      <div>
+        <span class="am-kicker" id="finOjo">SECTOR COMPLETADO</span>
+        <h2 id="finTitulo">0 PTS</h2>
+        <div class="am-end-stars" id="finEstrellas">★★★</div>
+        <p id="finTexto"></p>
+      </div>
+    </div>
+    <div class="am-stats-row" id="finStats"></div>
+    <div class="am-menu-list horizontal" id="listaFin">
+      <button type="button" class="am-list-btn primary" id="btnSigNivel"><span id="wrapTagSig"></span> <span id="lblBtnSig">Siguiente sector</span></button>
+      <button type="button" class="am-list-btn" id="btnOtra">REPETIR</button>
+      <button type="button" class="am-list-btn" id="btnMenu2">HANGAR</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.CONFIG = {};</script>
+<script src="config/fisicas.js?v=20261129g"></script>
+<script src="config/naves.js?v=20261129g"></script>
+<script src="config/controles.js?v=20261129g"></script>
+<script src="config/camara.js?v=20261129g"></script>
+<script src="config/tubo.js?v=20261129g"></script>
+<script src="config/mundos.js?v=20261129g"></script>
+<script src="config/hallazgos.js?v=20261129g"></script>
+<script src="config/puntaje.js?v=20261129g"></script>
+<script src="config/armas.js?v=20261129g"></script>
+<script src="config/sonido.js?v=20261129g"></script>
+<script src="src/util.js?v=20261129g"></script>
+<script src="src/tubo.js?v=20261129g"></script>
+<script src="src/efectos.js?v=20261129g"></script>
+<script src="src/nave.js?v=20261129g"></script>
+<script src="src/hallazgos.js?v=20261129g"></script>
+<script src="src/entrada.js?v=20261129g"></script>
+<script src="src/sonido.js?v=20261129g"></script>
+<script src="src/hud.js?v=20261129g"></script>
+<script src="src/juego.js?v=20261129g"></script>
+<script src="src/tactil.js?v=20261129g"></script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Inspector · Escuadrón VTOL</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,700&family=JetBrains+Mono:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="src/estilo.css?v=20261128b">
+</head>
+<body>
+<div id="view"></div>
+<canvas id="hud"></canvas>
+
+<!-- Hangar 3D interactivo a pantalla completa -->
+<div id="menu" class="hangar">
+  <header class="hangar-top">
+    <div class="brand-box">
+      <div class="brand-mark" aria-hidden="true"><span></span></div>
+      <div>
+        <div class="eyebrow">ESCUADRÓN DE INSPECCIÓN CRÍTICA</div>
+        <h1 class="logo-title">INSPECTOR</h1>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div class="pad-pill" id="padEstado">⌨ Teclado y ratón · Conecta mando Xbox cuando quieras</div>
+      <button type="button" class="ghost-btn" id="btnSonidoMenu">🔊 Sonido</button>
+      <button type="button" class="ghost-btn" id="btnAbrirAyuda">? Controles</button>
+    </div>
+  </header>
+
+  <aside class="hangar-left panel-glass">
+    <div class="sec-head">
+      <span>CAZA VTOL</span>
+      <small id="naveModoDemo">DEMO: VTOL ⇄ ALA</small>
+    </div>
+    <div id="naves" class="ship-list"></div>
+  </aside>
+
+  <div class="hangar-ship-banner" id="naveBanner">
+    <span class="ship-role" id="naveRol"></span>
+    <h2 id="naveNombre"></h2>
+    <p id="naveUso"></p>
+    <span class="orbit-hint">Arrastra o usa el stick derecho para girar la nave</span>
+  </div>
+
+  <footer class="hangar-bottom panel-glass">
+    <div class="sec-head">
+      <span>SECTOR DE OPERACIÓN</span>
+      <small id="mundoDesc"></small>
+    </div>
+    <div id="segMundo" class="world-strip"></div>
+    <div class="launch-bar">
+      <div class="launch-opts">
+        <div class="opt-group">
+          <span class="opt-label">CÁMARA</span>
+          <div class="seg-pill" id="segCam">
+            <button type="button" data-v="tercera">3ª Persona</button>
+            <button type="button" data-v="fpv">Cabina FPV</button>
+          </div>
+        </div>
+        <div class="opt-group">
+          <span class="opt-label">RUTA</span>
+          <div class="seed-box">
+            <span>#</span>
+            <input id="semilla" type="number" min="0" step="1" aria-label="Semilla de ruta">
+            <button type="button" class="mini-btn" id="btnAzar" title="Generar nueva ruta al azar">🎲 Al azar</button>
+          </div>
+        </div>
+        <div class="record-badge" id="menuRecord"></div>
+      </div>
+      <button type="button" class="launch-btn" id="btnIniciar">
+        <span class="launch-main">DESPEGAR</span>
+        <span class="launch-sub" id="lblIniciarSub">ENTER / A</span>
+      </button>
+    </div>
+  </footer>
+</div>
+
+<!-- Modal de Controles (no estorba la vista del Hangar) -->
+<div id="modalAyuda" class="overlay-modal" hidden>
+  <div class="modal-card panel-glass modal-wide">
+    <div class="modal-head">
+      <div>
+        <div class="eyebrow">MANUAL DE VUELO Y ARMAMENTO</div>
+        <h2>Controles</h2>
+      </div>
+      <button type="button" class="ghost-btn" id="btnCerrarAyuda">✕ Cerrar</button>
+    </div>
+    <p class="modal-tip">
+      <strong>Consejo táctico:</strong> mantén <b>LT / Clic derecho</b> para escanear sin frenar (centra la mira para sacar <b>Nota A</b> y fijar hasta 4 blancos a la vez). Recoge <b>aros cian</b> y <b>orbes</b> para recargar batería, o entra en la <b>Ruta Crítica</b> de las bifurcaciones para ganar <b>×1.5 puntos</b>.
+    </p>
+    <div class="controls-cols" id="ayuda"></div>
+  </div>
+</div>
+
+<!-- Pausa -->
+<div id="pausa" class="overlay-modal" hidden>
+  <div class="modal-card panel-glass" style="max-width:460px">
+    <div class="eyebrow">SISTEMAS EN ESPERA</div>
+    <h2>Vuelo en pausa</h2>
+    <p class="pause-sub" id="pausaInfo"></p>
+    <div class="stack-btns">
+      <button type="button" class="launch-btn compact" id="btnSeguir"><span class="launch-main">Continuar misión</span></button>
+      <div class="row-btns">
+        <button type="button" class="ghost-btn" id="btnReiniciar">↻ Reiniciar ruta</button>
+        <button type="button" class="ghost-btn" id="btnAyudaPausa">? Controles</button>
+        <button type="button" class="ghost-btn" id="btnMenu">Hangar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pantalla final con Rango S / A / B / C y Medallas -->
+<div id="fin" class="overlay-modal" hidden>
+  <div class="modal-card panel-glass modal-end">
+    <div class="end-header">
+      <div class="rank-badge" id="finRangoBox">
+        <span class="rank-letter" id="finRango">A</span>
+        <small>RANGO</small>
+      </div>
+      <div class="end-titles">
+        <div class="eyebrow" id="finOjo"></div>
+        <h2 id="finTitulo"></h2>
+        <p id="finTexto"></p>
+      </div>
+    </div>
+    <div class="medals-row" id="finMedallas"></div>
+    <div class="stats-grid" id="finStats"></div>
+    <div class="score-breakdown" id="finTabla"></div>
+    <div class="row-btns end-actions">
+      <button type="button" class="launch-btn compact" id="btnOtra"><span class="launch-main">↻ Volar de nuevo</span></button>
+      <button type="button" class="ghost-btn" id="btnOtraAzar">🎲 Siguiente ruta</button>
+      <button type="button" class="ghost-btn" id="btnMenu2">Hangar</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.CONFIG = {};</script>
+<script src="config/fisicas.js?v=20261128b"></script>
+<script src="config/naves.js?v=20261128b"></script>
+<script src="config/controles.js?v=20261128b"></script>
+<script src="config/camara.js?v=20261128b"></script>
+<script src="config/tubo.js?v=20261128b"></script>
+<script src="config/mundos.js?v=20261128b"></script>
+<script src="config/hallazgos.js?v=20261128b"></script>
+<script src="config/puntaje.js?v=20261128b"></script>
+<script src="config/armas.js?v=20261128b"></script>
+<script src="config/sonido.js?v=20261128b"></script>
+<script src="src/util.js?v=20261128b"></script>
+<script src="src/tubo.js?v=20261128b"></script>
+<script src="src/efectos.js?v=20261128b"></script>
+<script src="src/nave.js?v=20261128b"></script>
+<script src="src/hallazgos.js?v=20261128b"></script>
+<script src="src/entrada.js?v=20261128b"></script>
+<script src="src/sonido.js?v=20261128b"></script>
+<script src="src/hud.js?v=20261128b"></script>
+<script src="src/juego.js?v=20261128b"></script>
+</body>
+</html>
