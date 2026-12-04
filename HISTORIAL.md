@@ -1,5 +1,19 @@
 # Historial: Inspector (antes «Tubo Hallazgos»)
 
+## 2026/12/04 (4): fases 2 a 4 para vender: progreso, tutorial, paquete, escritorio y kit de tienda (Claude Code)
+
+- **Juego**: dificultad (fácil/normal/difícil: daño recibido, ritmo de disparo enemigo y puntos), progreso con
+  desbloqueos (cada sector abre el siguiente; naves por estrellas acumuladas en `CONFIG.progreso`; `?todo=1` abre
+  todo para probar), consejos en pantalla en las primeras partidas, pantalla de carga y créditos (en Ajustes).
+- **Plataformas** (`src/plataforma.js`): conexión con el SDK de CrazyGames (solo en su dominio) y puente para
+  escritorio.
+- **Paquete**: `herramientas/empaquetar.py` arma `dist/inspector-web-0.9.0.zip` (0,4 MB) y `escritorio/app/`.
+- **Escritorio** (`escritorio/`, Electron 33): abre y carga el juego (probado). `npm start` / `npm run build`.
+- **Kit de tienda** (`tienda/`): portada, cápsulas de Steam, 8 capturas y textos en español e inglés
+  (`TIENDA.md`), con los pasos para itch.io, CrazyGames y Steam.
+- **Pendiente (Juan Pablo)**: crear la cuenta de itch.io y subir el zip como borrador; decidir nombre
+  definitivo/estudio y precio; tráiler; logros de Steam.
+
 ## 2026/12/04 (3): fase 1 para vender: Git, limpieza legal, ajustes, inglés y sin internet (Claude Code)
 
 - **Git**: repositorio local en `C:\Proyectos\inspector` (sin remoto). Primer commit con el estado anterior.
