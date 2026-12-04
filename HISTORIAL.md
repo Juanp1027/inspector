@@ -1,5 +1,19 @@
 # Historial: Inspector (antes «Tubo Hallazgos»)
 
+## 2026/12/04 (3): fase 1 para vender: Git, limpieza legal, ajustes, inglés y sin internet (Claude Code)
+
+- **Git**: repositorio local en `C:\Proyectos\inspector` (sin remoto). Primer commit con el estado anterior.
+- **Limpieza legal**: fuera del código los nombres de artistas, aviones de marca y juegos ajenos (temas de música y
+  arquitecturas renombrados: `marte_base`, `caverna_profunda`, `titan_minimal`, `condor_toberas`, modos `rebote`,
+  `epico`, `minimal`).
+- **Sin internet**: three.js r128 y la fuente Chakra Petch (licencia OFL) copiados en `vendor/`.
+- **Ajustes** (`src/ajustes.js`, botón ⚙ en la portada y en la pausa): idioma, volumen de música y de efectos
+  (0–10), calidad gráfica (alta/media/baja = resolución), sensibilidad e invertir eje Y. Se guardan en el navegador
+  y funcionan con mando (arriba/abajo fila, izquierda/derecha valor).
+- **Inglés** (`src/idioma.js`): diccionario español→inglés y reglas para textos con números; traduce la interfaz
+  HTML sola (observador) y el HUD. Arranca en el idioma del navegador.
+- **Pendiente fase 1**: revisar textos sueltos en inglés jugando todos los mundos; pantalla de carga.
+
 ## 2026/12/04 (2): análisis para vender el juego (Claude Code)
 
 - Barrido del proyecto y lista de lo que falta para venderlo; plataformas investigadas: itch.io, CrazyGames, Poki y

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>INSPECTOR</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,600;1,700&display=swap">
-<link rel="stylesheet" href="src/estilo.css?v=20261204f">
+<link rel="stylesheet" href="vendor/fuentes/chakra-petch.css">
+<link rel="stylesheet" href="src/estilo.css?v=20261204i">
 </head>
 <body>
 <div id="view"></div>
@@ -19,8 +19,9 @@
     </div>
     <div class="am-corner">
       <button type="button" class="am-pad" id="padEstado" title="Clic para alternar iconos Xbox / PS5">TECLADO + RATÓN</button>
-      <button type="button" class="am-icon-btn" id="btnMusicaMenu">MÚSICA ON</button>
-      <button type="button" class="am-icon-btn" id="btnSonidoMenu">EFECTOS ON</button>
+      <button type="button" class="am-icon-btn" id="btnMusicaMenu" hidden>MÚSICA ON</button>
+      <button type="button" class="am-icon-btn" id="btnSonidoMenu" hidden>EFECTOS ON</button>
+      <button type="button" class="am-icon-btn" id="btnAbrirAjustes">⚙ AJUSTES</button>
       <button type="button" class="am-icon-btn" id="btnAbrirAyuda"><span id="wrapTagAyuda"></span> CONTROLES</button>
     </div>
   </header>
@@ -92,6 +93,14 @@
   </div>
 </div>
 
+<!-- Ajustes -->
+<div id="modalAjustes" class="am-modal" hidden>
+  <div class="am-dialog narrow">
+    <h2>Ajustes</h2>
+    <div class="am-menu-list" id="listaAjustes"></div>
+  </div>
+</div>
+
 <!-- Pausa -->
 <div id="pausa" class="am-modal" hidden>
   <div class="am-dialog narrow">
@@ -102,6 +111,7 @@
       <button type="button" class="am-list-btn" id="btnMundoPausa"><span id="pausaMundoAnt">◄</span> SECTOR: <span id="lblMundoPausa">MARTE</span> <span id="pausaMundoSig">►</span></button>
       <button type="button" class="am-list-btn" id="btnReiniciar">REINICIAR SECTOR</button>
       <button type="button" class="am-list-btn" id="btnAyudaPausa">VER CONTROLES</button>
+      <button type="button" class="am-list-btn" id="btnAjustesPausa">AJUSTES</button>
       <button type="button" class="am-list-btn" id="btnMenu">SALIR AL HANGAR</button>
     </div>
   </div>
@@ -130,28 +140,30 @@
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="vendor/three.r128.min.js"></script>
+<script src="src/idioma.js?v=20261204i"></script>
 <script>window.CONFIG = {};</script>
-<script src="config/fisicas.js?v=20261204f"></script>
-<script src="config/naves.js?v=20261204f"></script>
-<script src="config/controles.js?v=20261204f"></script>
-<script src="config/camara.js?v=20261204f"></script>
-<script src="config/tubo.js?v=20261204f"></script>
-<script src="config/mundos.js?v=20261204f"></script>
-<script src="config/hallazgos.js?v=20261204f"></script>
-<script src="config/puntaje.js?v=20261204f"></script>
-<script src="config/armas.js?v=20261204f"></script>
-<script src="config/sonido.js?v=20261204f"></script>
-<script src="src/util.js?v=20261204f"></script>
-<script src="src/tubo.js?v=20261204f"></script>
-<script src="src/efectos.js?v=20261204f"></script>
-<script src="src/nave.js?v=20261204f"></script>
-<script src="src/nave_modelo.js?v=20261204f"></script>
-<script src="src/hallazgos.js?v=20261204f"></script>
-<script src="src/entrada.js?v=20261204f"></script>
-<script src="src/sonido.js?v=20261204f"></script>
-<script src="src/hud.js?v=20261204f"></script>
-<script src="src/juego.js?v=20261204f"></script>
-<script src="src/tactil.js?v=20261204f"></script>
+<script src="config/fisicas.js?v=20261204i"></script>
+<script src="config/naves.js?v=20261204i"></script>
+<script src="config/controles.js?v=20261204i"></script>
+<script src="config/camara.js?v=20261204i"></script>
+<script src="config/tubo.js?v=20261204i"></script>
+<script src="config/mundos.js?v=20261204i"></script>
+<script src="config/hallazgos.js?v=20261204i"></script>
+<script src="config/puntaje.js?v=20261204i"></script>
+<script src="config/armas.js?v=20261204i"></script>
+<script src="config/sonido.js?v=20261204i"></script>
+<script src="src/util.js?v=20261204i"></script>
+<script src="src/tubo.js?v=20261204i"></script>
+<script src="src/efectos.js?v=20261204i"></script>
+<script src="src/nave.js?v=20261204i"></script>
+<script src="src/nave_modelo.js?v=20261204i"></script>
+<script src="src/hallazgos.js?v=20261204i"></script>
+<script src="src/entrada.js?v=20261204i"></script>
+<script src="src/sonido.js?v=20261204i"></script>
+<script src="src/hud.js?v=20261204i"></script>
+<script src="src/ajustes.js?v=20261204i"></script>
+<script src="src/juego.js?v=20261204i"></script>
+<script src="src/tactil.js?v=20261204i"></script>
 </body>
 </html>

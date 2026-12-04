@@ -396,3 +396,10 @@ button:focus-visible { outline: none; }
 .st-b em { display: block; width: 46px; height: 5px; background: rgba(255,255,255,.12); clip-path: polygon(0 0, 100% 0, calc(100% - 3px) 100%, 0 100%); }
 .st-b u { display: block; height: 100%; background: var(--c); text-decoration: none; }
 .cz-nota:empty, .pw-card small:empty { display: none; }
+
+/* Ajustes (2026/12/04): fila con etiqueta a la izquierda y valor ◄ ► a la derecha */
+#listaAjustes .aj-fila { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+#listaAjustes .aj-val { display: inline-flex; align-items: center; gap: 8px; color: var(--cyan, #00f5d4); }
+#listaAjustes .aj-val i { font-style: normal; opacity: .55; padding: 0 4px; cursor: pointer; }
+#listaAjustes .aj-val i:hover { opacity: 1; }
+#listaAjustes .aj-val b { min-width: 118px; text-align: center; letter-spacing: 1px; }

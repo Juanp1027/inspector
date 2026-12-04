@@ -110,7 +110,9 @@
     if (post && post.ok) renderer.toneMapping = THREE.NoToneMapping;
 
     addEventListener("resize", resize); resize();
+    addEventListener("th-ajustes", resize);
     construirMenu();
+    TH.Ajustes.aplicar();
     construirMundo(sel.semilla);
     prepararHangar();
 
@@ -145,9 +147,10 @@
 
   function capturar() { if (TH.Entrada.esToqueReciente()) return; try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
   function resize() {
-    const W = innerWidth, Hh = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2);
+    const W = innerWidth, Hh = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2), rq = TH.Ajustes.ratio();
+    renderer.setPixelRatio(rq); // calidad gráfica elegida en Ajustes (el HUD siempre a resolución completa)
     renderer.setSize(W, Hh); cam.aspect = W / Hh; cam.updateProjectionMatrix();
-    TH.Post.resize(post, W, Hh, dpr);
+    TH.Post.resize(post, W, Hh, rq);
     hudC.width = W * dpr; hudC.height = Hh * dpr; hudC.style.width = W + "px"; hudC.style.height = Hh + "px";
     hx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
@@ -295,8 +298,9 @@
 
     const sensApuntando = inp.escanear ? 0.72 : 1.0;
     const ap = cn.apuntado, ex = x => x * (1 - ap.expo) + ap.expo * x * x * x, R = C.controles.raton;
-    s.aimYaw -= ex(inp.ax) * ap.giro_max_grados_s * sensApuntando * D * dt + inp.rdx * R.sensibilidad_grados_px * sensApuntando * D;
-    s.aimPitch += ex(inp.ay) * ap.cabeceo_max_grados_s * sensApuntando * D * dt - inp.rdy * R.sensibilidad_grados_px * sensApuntando * D * (R.invertir_y ? -1 : 1);
+    const sAj = TH.Ajustes.v.sens;
+    s.aimYaw -= ex(inp.ax) * ap.giro_max_grados_s * sensApuntando * sAj * D * dt + inp.rdx * R.sensibilidad_grados_px * sensApuntando * D;
+    s.aimPitch += ex(inp.ay) * ap.cabeceo_max_grados_s * sensApuntando * sAj * D * dt - inp.rdy * R.sensibilidad_grados_px * sensApuntando * D * (R.invertir_y ? -1 : 1);
     const pm = C.controles.mira.cabeceo_max_grados * D; s.aimPitch = TH.clamp(s.aimPitch, -pm, pm);
 
     const h = C.fisicas.paso_fisica_s, Pp = C.fisicas.pared, P = C.puntaje, mando = { mx: inp.mx, my: inp.my, vert: inp.vert };
@@ -636,7 +640,7 @@
 
     $("finRango").textContent = rg.letra;
     $("finRangoBox").style.setProperty("--rc", rg.color);
-    $("finOjo").textContent = ok ? `SECTOR 0${mu.nivel} COMPLETADO // ${rg.titulo.toUpperCase()}` : "AERONAVE FUERA DE COMBATE";
+    J.completado = ok; $("finOjo").textContent = ok ? `SECTOR 0${mu.nivel} COMPLETADO // ${rg.titulo.toUpperCase()}` : "AERONAVE FUERA DE COMBATE";
     $("finTitulo").textContent = ok ? `${total.toLocaleString("es-CO")} PTS` : titulo;
     $("finEstrellas").textContent = ok ? estrellasTxt(rg.estrellas) : "☆☆☆";
     $("finTexto").textContent = ok ? `Invasores abatidos: ${J.eliminados} · Impactos recibidos: ${J.toques}` : texto;
@@ -969,7 +973,7 @@
     $("btnOtra").onclick = () => { nuevaPartida(); capturar(); };
     $("btnSigNivel").onclick = () => {
       const idx = LISTA_MUNDOS.indexOf(sel.mundo);
-      if ($("finOjo").textContent.includes("COMPLETADO") && idx < LISTA_MUNDOS.length - 1) {
+      if (J && J.completado && idx < LISTA_MUNDOS.length - 1) {
         sel.mundo = LISTA_MUNDOS[idx + 1]; guardarLS("th_mundo", sel.mundo);
       }
       nuevaPartida(); capturar();
@@ -984,6 +988,10 @@
       $("btnMusicaMenu").textContent = on ? "MÚSICA ON" : "MÚSICA OFF";
     };
     $("btnAbrirAyuda").onclick = () => { $("modalAyuda").hidden = false; pintarSeleccion(); };
+    TH.Ajustes.construir();
+    const abrirAjustes = () => { TH.Sonido.init(); $("modalAjustes").hidden = false; modalIdx = 0; TH.Ajustes.pintar(); pintarSeleccion(); };
+    $("btnAbrirAjustes").onclick = abrirAjustes; $("btnAjustesPausa").onclick = abrirAjustes;
+    $("btnCerrarAjustes").onclick = () => { $("modalAjustes").hidden = true; modalIdx = 0; pintarSeleccion(); };
     $("btnAyudaPausa").onclick = () => { $("modalAyuda").hidden = false; pintarSeleccion(); };
     $("btnCerrarAyuda").onclick = () => { $("modalAyuda").hidden = true; pintarSeleccion(); };
 
@@ -1054,13 +1062,14 @@
   let menuFila = 1, modalIdx = 0, navRepX = 0, navRepY = 0, prevNavX = 0, prevNavY = 0, recienAbierto = true;
   function botonesModalActivo() {
     if (!$("modalAyuda").hidden) return [$("btnCerrarAyuda")];
+    if (!$("modalAjustes").hidden) return [...$("listaAjustes").querySelectorAll("button")];
     if (estado === "pausa") return [...$("listaPausa").querySelectorAll("button")];
     if (estado === "fin") return [...$("listaFin").querySelectorAll("button")];
     return [];
   }
   function pintarSeleccion() {
     const filas = [$("filaNave"), $("stageCard"), $("btnIniciar"), $("btnCamMenu")];
-    filas.forEach((el, i) => { if (el) el.classList.toggle("menu-sel", estado === "menu" && $("modalAyuda").hidden && i === menuFila); });
+    filas.forEach((el, i) => { if (el) el.classList.toggle("menu-sel", estado === "menu" && $("modalAyuda").hidden && $("modalAjustes").hidden && i === menuFila); });
     const bs = botonesModalActivo();
     bs.forEach((b, i) => b.classList.toggle("sel", i === modalIdx));
   }
@@ -1086,6 +1095,16 @@
     const pulsoX = rx.pulso || (inp.ev.has("derecha") ? 1 : inp.ev.has("izquierda") ? -1 : 0);
     const pulsoY = ry.pulso || (inp.ev.has("abajo") ? 1 : inp.ev.has("arriba") ? -1 : 0);
 
+    if (!$("modalAjustes").hidden) {
+      // panel de ajustes: arriba/abajo elige fila, izquierda/derecha cambia el valor, A acepta, B cierra
+      const bs = botonesModalActivo();
+      if (pulsoY) { modalIdx = (modalIdx + pulsoY + bs.length) % bs.length; TH.Sonido.ui(); pintarSeleccion(); }
+      const b = bs[modalIdx];
+      if (pulsoX && b && b.dataset.aj) TH.Ajustes.cambiar(b.dataset.aj, pulsoX);
+      if (inp.ev.has("aceptar") && b) b.click();
+      if (inp.ev.has("volver") || inp.ev.has("pausa")) $("btnCerrarAjustes").click();
+      return;
+    }
     if (!$("modalAyuda").hidden) {
       if (inp.ev.has("volver") || inp.ev.has("aceptar") || inp.ev.has("pausa") || inp.ev.has("misil_racimo")) {
         $("modalAyuda").hidden = true; TH.Sonido.ui(); pintarSeleccion();

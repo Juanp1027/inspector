@@ -32,6 +32,7 @@ TH.HUD = (function () {
     c.restore();
   }
   function texto(c, t, x, y, col, px, al, w, it, maxW) {
+    if (TH.t) t = TH.t(t);
     c.font = F(px, w, it);
     c.textAlign = al || "left";
     c.lineWidth = Math.max(2.6, px * 0.16);

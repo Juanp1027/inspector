@@ -6,6 +6,7 @@
 TH.Sonido = (function () {
   let ctx = null, master = null, comp = null, musicGain = null, delayBus = null, delayNode = null, delayFilter = null, sfxGain = null;
   let on = CONFIG.sonido.activo, musOn = CONFIG.sonido.musica_activa !== false;
+  let kM = 1, kE = 1; // volumen elegido en Ajustes (1 = normal)
   const VOL_SFX = CONFIG.sonido.volumen_efectos || 0.6;
   let rot = null, esc = null, ruidoBuf = null, satDrive = null;
   let seqTimer = null, step = 0, nextNoteT = 0, intensidad = 0.35;
@@ -105,7 +106,7 @@ TH.Sonido = (function () {
     master = ctx.createGain(); master.gain.value = CONFIG.sonido.volumen;
     comp.connect(master); master.connect(ctx.destination);
 
-    musicGain = ctx.createGain(); musicGain.gain.value = musOn ? (CONFIG.sonido.volumen_musica || 0.66) : 0;
+    musicGain = ctx.createGain(); musicGain.gain.value = musOn ? (CONFIG.sonido.volumen_musica || 0.66) * kM : 0;
     const bassShelf = ctx.createBiquadFilter();
     bassShelf.type = "lowshelf"; bassShelf.frequency.value = 140; bassShelf.gain.value = 5.8;
     musicGain.connect(bassShelf); bassShelf.connect(comp);
@@ -117,7 +118,7 @@ TH.Sonido = (function () {
     delayBus = ctx.createGain(); delayBus.gain.value = 0.44;
     delayBus.connect(delayNode); delayNode.connect(delayFilter); delayFilter.connect(fb); fb.connect(delayNode); delayFilter.connect(musicGain);
 
-    sfxGain = ctx.createGain(); sfxGain.gain.value = on ? VOL_SFX : 0; sfxGain.connect(comp);
+    sfxGain = ctx.createGain(); sfxGain.gain.value = on ? VOL_SFX * kE : 0; sfxGain.connect(comp);
     // un poco de eco de la música en los efectos para que suenen dentro del mismo espacio
     const envio = ctx.createGain(); envio.gain.value = 0.1; sfxGain.connect(envio); envio.connect(delayBus);
 
@@ -416,8 +417,14 @@ TH.Sonido = (function () {
     ui: () => pulsoTech(660, 700, 0.04, 0.03, "sine"),
     uiCambio: () => pulsoTech(440, 523, 0.05, 0.035, "sine"),
     meta: () => [220, 261.6, 329.6, 440, 523.3, 659.3].forEach((f, i) => pulsoTech(f, f, 0.5, 0.06, "sine", i * 0.11)),
-    alternar() { on = !on; if (sfxGain) sfxGain.gain.value = on ? VOL_SFX : 0; return on; },
-    alternarMusica() { musOn = !musOn; if (musicGain) musicGain.gain.value = musOn ? (CONFIG.sonido.volumen_musica || 0.66) : 0; return musOn; },
+    alternar() { on = !on; if (sfxGain) sfxGain.gain.value = on ? VOL_SFX * kE : 0; return on; },
+    alternarMusica() { musOn = !musOn; if (musicGain) musicGain.gain.value = musOn ? (CONFIG.sonido.volumen_musica || 0.66) * kM : 0; return musOn; },
+    // Volúmenes desde Ajustes (0 = apagado)
+    volumenes(m, e) {
+      kM = m; kE = e; musOn = m > 0; on = e > 0;
+      if (musicGain) musicGain.gain.value = musOn ? (CONFIG.sonido.volumen_musica || 0.66) * kM : 0;
+      if (sfxGain) sfxGain.gain.value = on ? VOL_SFX * kE : 0;
+    },
     activo: () => on,
     musicaActiva: () => musOn
   };
