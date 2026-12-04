@@ -1,6 +1,6 @@
 // Sonido y música electrónica club/underground protagonista:
-// Base Dennis Cruz × Funk Tribu en el inicio y Marte, con variaciones atmosféricas sutiles por mundo
-// (incluyendo Épico Oscuro Espacial en Estrellas y Dark Techno / Bounce / Trance estilo Ueberrest en Cavernas Abisales).
+// Groove base de club en el inicio y Marte, con variaciones atmosféricas sutiles por mundo
+// (incluyendo Épico Oscuro Espacial en Estrellas y Dark Techno / Bounce / Trance con rebote en Cavernas Abisales).
 CONFIG.sonido = {
   volumen: 0.8,
   volumen_musica: 0.66,

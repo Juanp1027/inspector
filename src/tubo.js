@@ -314,7 +314,7 @@ TH.Tubo = (function () {
     });
   }
 
-  // Agujero negro tipo Gargantua / imagen del EHT: sombra negra, anillo de fotones finísimo, disco de acreción casi
+  // Agujero negro realista (como las imágenes reales): sombra negra, anillo de fotones finísimo, disco de acreción casi
   // de canto que cruza por delante, y la parte trasera del disco doblada por la gravedad que se ve arriba y abajo de
   // la sombra. Un lado brilla más (efecto Doppler: el gas viene hacia nosotros) y el gas gira con turbulencia.
   function materialAgujero(AS) {

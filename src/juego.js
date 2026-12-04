@@ -158,7 +158,7 @@
     const mu = C.mundos[sel.mundo];
     const sem = semilla || mu.semilla_base || C.tubo.semilla;
     sel.semilla = sem;
-    TH.Sonido.setTema(mu.musica || "marte_tribu_cruz");
+    TH.Sonido.setTema(mu.musica || "marte_base");
     actualizarEntornoReflejos(mu);
 
     scene.background.set(mu.color_niebla); scene.fog.color.set(mu.color_niebla);

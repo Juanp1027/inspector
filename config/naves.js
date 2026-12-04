@@ -32,7 +32,7 @@ CONFIG.naves = {
   },
   condor: {
     nombre: "Cóndor",
-    rol: "Táctica · 4 Toberas Harrier",
+    rol: "Táctica · 4 toberas",
     uso: "Ala alta en flecha negativa, cuatro toberas laterales sincronizadas por biela y cola de triple punta.",
     dificultad: 2,
     masa_kg: 1.4, empuje_peso: 2.95, inclinacion_max_grados: 40,
@@ -50,7 +50,7 @@ CONFIG.naves = {
     escaner: { alcance_m: 36, semiangulo_grados: 12.5, tiempo_marcado_s: 0.45, potencia_W: 38 },
     sonido: { frecuencia_min_Hz: 190, frecuencia_max_Hz: 540 },
     modelo: {
-      arquitectura: "condor_harrier",
+      arquitectura: "condor_toberas",
       esquema: { patron: "camuflaje", franja: "#46525e" },
       escala: 1.02, largo_fuselaje_m: 0.68, ancho_fuselaje_m: 0.145,
       envergadura_ala_m: 0.54, diedro_grados: -9,
@@ -60,7 +60,7 @@ CONFIG.naves = {
   },
   rayo: {
     nombre: "Rayo",
-    rol: "Interceptor · Furtivo F-35B",
+    rol: "Interceptor · Furtivo",
     uso: "Ventilador dorsal fijo, tobera vectorial trasera y cola afilada.",
     dificultad: 3,
     masa_kg: 0.98, empuje_peso: 3.55, inclinacion_max_grados: 48,

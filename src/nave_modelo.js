@@ -464,8 +464,8 @@ TH.NaveModelo = (function () {
       [-1, 1].forEach(sg => deriva(sg, sg * 0.42 * R, 0.25 * R, 0.2 * L, 1.35 * R, 0.24 * L, 0.08 * L, 0.18 * L, 0.5));
       escapePopa(0, 0, 0.481 * L, 0.36 * R, 0.24 * R);
 
-    } else if (arq === "condor_harrier") {
-      // 2. CÓNDOR · lomo alto tipo Harrier, tomas laterales, ala alta con anédrico, 4 toberas vectoriales y deriva alta.
+    } else if (arq === "condor_toberas") {
+      // 2. CÓNDOR · lomo alto, tomas laterales, ala alta con anédrico, 4 toberas vectoriales y deriva alta.
       const f = fuselaje([
         { z: -0.5 * L, w: 0, ht: 0, hb: 0, y: -0.05 * R },
         { z: -0.44 * L, w: 0.3 * R, ht: 0.26 * R, hb: 0.24 * R, y: -0.05 * R },

@@ -1,4 +1,4 @@
-// Invasores espaciales 3D agresivos (inspiración directa Space Invaders / Galaga en 3D):
+// Invasores espaciales 3D agresivos en 3D:
 // - Formaciones que marchan de lado a lado, avanzan hacia tu caza y aceleran al perder miembros.
 // - Todos los invasores disparan y lanzan pasadas en picado (ataques kamikaze) hacia el jugador.
 CONFIG.hallazgos = {
@@ -13,7 +13,7 @@ CONFIG.hallazgos = {
   sin_enemigos_inicio_m: 46,
   margen_antes_jefe_m: 98,
   disparo_enemigo: {
-    color: "#ff4a3d",        // láser enemigo (rojo, estilo Star Wars)
+    color: "#ff4a3d",        // láser enemigo (rojo)
     velocidad_m_s: 44,
     radio_m: 0.35,
     dano_Wh: 5.5,

@@ -1,7 +1,7 @@
 // Motor de música electrónica protagonista con variaciones atmosféricas por mundo:
-// - Base / Inicio / Marte ("marte_tribu_cruz"): el groove exacto Dennis Cruz × Funk Tribu (133 BPM, sub-bajo gordo con sidechain + arpegio hipnótico).
-// - Cinturón Estelar ("estrellas_epico"): mantiene la pegada de bajos club pero suma metales analógicos oscuros épicos tipo Star Wars (quintas y sextas menores).
-// - Cavernas Abisales ("caverna_ueberrest"): 142 BPM estilo Ueberrest — Dark Hard Techno + bajo Bounce elástico en contratiempo + rave/trance oscuro.
+// - Base / Inicio / Marte ("marte_base"): groove base de club (133 BPM, sub-bajo gordo con sidechain + arpegio hipnótico).
+// - Cinturón Estelar ("estrellas_epico"): mantiene la pegada de bajos club pero suma metales analógicos oscuros épicos (quintas y sextas menores).
+// - Cavernas Abisales ("caverna_profunda"): 142 BPM con rebote — Dark Hard Techno + bajo Bounce elástico en contratiempo + rave/trance oscuro.
 // - Variaciones sutiles dedicadas para Europa (trance cristalino), Titán (minimal groove profundo), Ío (acid bass) y Singularidad (clímax final).
 TH.Sonido = (function () {
   let ctx = null, master = null, comp = null, musicGain = null, delayBus = null, delayNode = null, delayFilter = null, sfxGain = null;
@@ -9,38 +9,38 @@ TH.Sonido = (function () {
   const VOL_SFX = CONFIG.sonido.volumen_efectos || 0.6;
   let rot = null, esc = null, ruidoBuf = null, satDrive = null;
   let seqTimer = null, step = 0, nextNoteT = 0, intensidad = 0.35;
-  let temaActual = "marte_tribu_cruz";
+  let temaActual = "marte_base";
 
   const midiHz = m => 440 * Math.pow(2, (m - 69) / 12);
 
   // Perfiles musicales por mundo (todos conservan la prioridad absoluta de bajos de club)
   const TEMAS = {
-    marte_tribu_cruz: {
+    marte_base: {
       bpm: 133,
       subNotas: [30, 30, 42, 30, 30, 31, 43, 30, 30, 30, 42, 33, 30, 31, 40, 38],
       subVel:   [0.18, 0.76, 1.0, 0.86, 0.18, 0.74, 0.96, 0.88, 0.18, 0.78, 1.0, 0.9, 0.18, 0.82, 0.96, 0.92],
       arp:      [54, 57, 61, 66, 64, 61, 57, 62, 54, 57, 61, 69, 66, 64, 61, 59],
       stab:     [54, 57, 61, 64],
-      modo: "tribu_cruz"
+      modo: "base"
     },
     estrellas_epico: {
-      // Do menor / Lab mayor imperial oscuro (intervalos épicos tipo ópera espacial Star Wars sobre sub-bajo club)
+      // Do menor / Lab mayor imperial oscuro (intervalos épicos de ópera espacial sobre sub-bajo club)
       bpm: 129,
       subNotas: [24, 24, 36, 24, 24, 24, 36, 31, 32, 32, 44, 32, 31, 31, 43, 30],
       subVel:   [0.18, 0.72, 1.0, 0.84, 0.18, 0.72, 0.96, 0.86, 0.18, 0.78, 1.0, 0.88, 0.18, 0.80, 0.98, 0.90],
       arp:      [48, 55, 60, 63, 67, 63, 60, 55, 56, 60, 63, 68, 67, 62, 59, 55],
       stab:     [48, 55, 60, 63],
       fanfarria:[60, 60, 60, 56, 63, 60, 56, 63, 60, 67, 67, 67, 68, 63, 60, 55],
-      modo: "epico_sw"
+      modo: "epico"
     },
-    caverna_ueberrest: {
-      // Estilo Ueberrest (Suiza): 142 BPM, Hard Dark Techno + Bounce elástico en contratiempo + Hard Trance oscuro en Fa menor
+    caverna_profunda: {
+      // Estilo propio: 142 BPM, Hard Dark Techno + Bounce elástico en contratiempo + Hard Trance oscuro en Fa menor
       bpm: 142,
       subNotas: [29, 29, 41, 29, 29, 29, 41, 42, 29, 29, 41, 29, 29, 32, 44, 39],
       subVel:   [0.14, 0.58, 1.08, 0.78, 0.14, 0.58, 1.08, 0.82, 0.14, 0.62, 1.08, 0.80, 0.14, 0.68, 1.08, 0.90],
       arp:      [53, 56, 60, 65, 63, 60, 56, 61, 53, 56, 60, 68, 67, 65, 61, 60],
       stab:     [53, 56, 60, 65],
-      modo: "ueberrest"
+      modo: "rebote"
     },
     europa_cristal: {
       bpm: 135,
@@ -50,13 +50,13 @@ TH.Sonido = (function () {
       stab:     [56, 59, 63, 68],
       modo: "cristal"
     },
-    titan_cruz: {
+    titan_minimal: {
       bpm: 130,
       subNotas: [27, 27, 39, 27, 27, 28, 40, 27, 27, 27, 39, 30, 27, 28, 37, 35],
       subVel:   [0.16, 0.80, 1.02, 0.88, 0.16, 0.78, 0.98, 0.90, 0.16, 0.82, 1.02, 0.92, 0.16, 0.84, 0.98, 0.94],
       arp:      [51, 54, 58, 63, 61, 58, 54, 59, 51, 54, 58, 66, 63, 61, 58, 56],
       stab:     [51, 54, 58, 61],
-      modo: "cruz_puro"
+      modo: "minimal"
     },
     io_acido: {
       bpm: 138,
@@ -73,7 +73,7 @@ TH.Sonido = (function () {
       arp:      [58, 61, 65, 70, 73, 70, 65, 61, 54, 58, 61, 66, 69, 65, 60, 57],
       stab:     [58, 61, 65, 70],
       fanfarria:[58, 58, 65, 65, 66, 65, 61, 58, 54, 54, 61, 61, 65, 63, 60, 57],
-      modo: "epico_sw"
+      modo: "epico"
     }
   };
 
@@ -167,7 +167,7 @@ TH.Sonido = (function () {
     nextNoteT = ctx.currentTime + 0.05;
     seqTimer = setInterval(() => {
       if (!ctx || ctx.state !== "running" || !musOn) { if (ctx) nextNoteT = ctx.currentTime + 0.05; return; }
-      const T = TEMAS[temaActual] || TEMAS.marte_tribu_cruz;
+      const T = TEMAS[temaActual] || TEMAS.marte_base;
       const segPaso = 60 / T.bpm / 4;
       while (nextNoteT < ctx.currentTime + 0.15) {
         tocarPasoClub(T, step, nextNoteT, segPaso);
@@ -178,27 +178,27 @@ TH.Sonido = (function () {
   }
 
   function tocarPasoClub(T, s, t, dur) {
-    const i16 = s % 16, compas = (s >> 4) % 4, esUeb = T.modo === "ueberrest", esSW = T.modo === "epico_sw";
+    const i16 = s % 16, compas = (s >> 4) % 4, esReb = T.modo === "rebote", esSW = T.modo === "epico";
 
-    // 1. BOMBO CLUB PROFUNDO (en Cavernas/Ueberrest lleva aún más pegada industrial + rumble subterráneo)
+    // 1. BOMBO CLUB PROFUNDO (en Cavernas lleva aún más pegada industrial + rumble subterráneo)
     if (i16 % 4 === 0) {
       const ok = ctx.createOscillator(), gk = ctx.createGain();
       ok.type = "sine";
-      ok.frequency.setValueAtTime(esUeb ? 185 : 165, t);
-      ok.frequency.exponentialRampToValueAtTime(esUeb ? 52 : 48, t + 0.045);
+      ok.frequency.setValueAtTime(esReb ? 185 : 165, t);
+      ok.frequency.exponentialRampToValueAtTime(esReb ? 52 : 48, t + 0.045);
       ok.frequency.exponentialRampToValueAtTime(35, t + 0.18);
-      gk.gain.setValueAtTime(esUeb ? 0.82 : 0.76, t);
+      gk.gain.setValueAtTime(esReb ? 0.82 : 0.76, t);
       if (rot) { rot.duck.gain.setValueAtTime(0.45, t); rot.duck.gain.linearRampToValueAtTime(1, t + 0.2); }
       gk.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
       ok.connect(gk); gk.connect(musicGain); ok.start(t); ok.stop(t + 0.21);
 
       const oc = ctx.createOscillator(), gc = ctx.createGain();
-      oc.type = "triangle"; oc.frequency.setValueAtTime(esUeb ? 1250 : 920, t); oc.frequency.exponentialRampToValueAtTime(90, t + 0.015);
-      gc.gain.setValueAtTime(esUeb ? 0.22 : 0.15, t); gc.gain.exponentialRampToValueAtTime(0.001, t + 0.018);
+      oc.type = "triangle"; oc.frequency.setValueAtTime(esReb ? 1250 : 920, t); oc.frequency.exponentialRampToValueAtTime(90, t + 0.015);
+      gc.gain.setValueAtTime(esReb ? 0.22 : 0.15, t); gc.gain.exponentialRampToValueAtTime(0.001, t + 0.018);
       oc.connect(gc); gc.connect(musicGain); oc.start(t); oc.stop(t + 0.02);
 
-      // Rumble oscuro de caverna (sello Hard Techno europeo / Ueberrest) en el contratiempo grave
-      if (esUeb) {
+      // Rumble oscuro de caverna (sello Hard Techno europeo ) en el contratiempo grave
+      if (esReb) {
         const nr = ctx.createBufferSource(), lpR = ctx.createBiquadFilter(), gr = ctx.createGain();
         nr.buffer = ruidoBuf; lpR.type = "lowpass"; lpR.frequency.value = 115; lpR.Q.value = 2.8;
         gr.gain.setValueAtTime(0.01, t + dur * 0.6);
@@ -209,15 +209,15 @@ TH.Sonido = (function () {
       }
     }
 
-    // 2. SUB-BAJO PROTAGONISTA (con variante Bounce elástica en Ueberrest y ácido en Ío)
+    // 2. SUB-BAJO PROTAGONISTA (con variante Bounce elástica en Cavernas y ácido en Ío)
     const vSub = T.subVel[i16];
     const semiShift = (compas === 3 && i16 >= 12 && !esSW) ? 1 : 0;
     const fSub = midiHz(T.subNotas[i16] + semiShift);
 
     const oSub = ctx.createOscillator(), fSubLP = ctx.createBiquadFilter(), gSub = ctx.createGain();
     oSub.type = "triangle";
-    if (esUeb && i16 % 4 === 2) {
-      // Bajo "Bounce" elástico en el "&" (cae rápido de octava dando ese rebote adictivo de Ueberrest)
+    if (esReb && i16 % 4 === 2) {
+      // Bajo "Bounce" elástico en el "&" (cae rápido de octava dando ese rebote adictivo )
       oSub.frequency.setValueAtTime(fSub * 2.1, t);
       oSub.frequency.exponentialRampToValueAtTime(fSub, t + 0.055);
     } else {
@@ -233,13 +233,13 @@ TH.Sonido = (function () {
     // Capa B: Bajo medio-grave con carácter según el mundo
     const oMid = ctx.createOscillator(), fMid = ctx.createBiquadFilter(), gMid = ctx.createGain();
     oMid.type = "sawtooth";
-    if (esUeb && i16 % 4 === 2) {
+    if (esReb && i16 % 4 === 2) {
       oMid.frequency.setValueAtTime(fSub * 3.0, t);
       oMid.frequency.exponentialRampToValueAtTime(fSub * 2, t + 0.05);
     } else {
       oMid.frequency.setValueAtTime(fSub * 2, t);
     }
-    fMid.type = "lowpass"; fMid.Q.value = T.modo === "acido" ? 8.5 : (esUeb ? 6.2 : 4.8);
+    fMid.type = "lowpass"; fMid.Q.value = T.modo === "acido" ? 8.5 : (esReb ? 6.2 : 4.8);
     const corteBajo = (T.modo === "acido" ? 340 : 225) + 195 * vSub + intensidad * 160;
     fMid.frequency.setValueAtTime(corteBajo, t);
     fMid.frequency.exponentialRampToValueAtTime(84, t + dur * 0.92);
@@ -252,8 +252,8 @@ TH.Sonido = (function () {
     // 3. PERCUSIÓN GROOVE CLUB
     if (i16 % 4 === 2) {
       const n = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain();
-      n.buffer = ruidoBuf; hp.type = "highpass"; hp.frequency.value = esUeb ? 6800 : 7900;
-      g.gain.setValueAtTime(esUeb ? 0.11 : 0.082, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.115);
+      n.buffer = ruidoBuf; hp.type = "highpass"; hp.frequency.value = esReb ? 6800 : 7900;
+      g.gain.setValueAtTime(esReb ? 0.11 : 0.082, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.115);
       n.connect(hp); hp.connect(g); g.connect(musicGain); n.start(t, 0.1); n.stop(t + 0.125);
     } else if (i16 % 2 === 1) {
       const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -267,7 +267,7 @@ TH.Sonido = (function () {
       g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.085);
       n.connect(bp); bp.connect(g); g.connect(musicGain); n.start(t, 0.35); n.stop(t + 0.095);
     }
-    if (i16 === 14 || (compas % 2 === 1 && i16 === 7) || (T.modo === "cruz_puro" && i16 === 11)) {
+    if (i16 === 14 || (compas % 2 === 1 && i16 === 7) || (T.modo === "minimal" && i16 === 11)) {
       const ot = ctx.createOscillator(), gt = ctx.createGain();
       ot.type = "sine"; ot.frequency.setValueAtTime(114, t); ot.frequency.exponentialRampToValueAtTime(55, t + 0.095);
       gt.gain.setValueAtTime(0.32, t); gt.gain.exponentialRampToValueAtTime(0.001, t + 0.115);
@@ -276,7 +276,7 @@ TH.Sonido = (function () {
 
     // 4. CAPA MELÓDICA / ATMOSFÉRICA SEGÚN EL MUNDO
     if (esSW && T.fanfarria && (i16 % 2 === 0)) {
-      // Cinturón Estelar / Singularidad: Metales sintéticos oscuros y épicos (quintas imperiales tipo Star Wars)
+      // Cinturón Estelar / Singularidad: Metales sintéticos oscuros y épicos (quintas imperiales)
       const nEpica = T.fanfarria[i16];
       [0, 7].forEach((intv, k) => {
         const ob = ctx.createOscillator(), fb = ctx.createBiquadFilter(), gb = ctx.createGain();
@@ -297,13 +297,13 @@ TH.Sonido = (function () {
     }
 
     // Arpegio hipnótico Neo-Trance / Hard-Trance (en todos los mundos, cambiando timbre sutilmente)
-    if (i16 % 2 === 0 || intensidad > 0.42 || esUeb) {
+    if (i16 % 2 === 0 || intensidad > 0.42 || esReb) {
       const notaA = T.arp[i16] + (compas === 2 ? 2 : 0);
       const oa = ctx.createOscillator(), fa = ctx.createBiquadFilter(), ga = ctx.createGain();
       oa.type = T.modo === "cristal" ? "triangle" : "sawtooth";
       oa.frequency.setValueAtTime(midiHz(notaA), t);
-      fa.type = "lowpass"; fa.Q.value = esUeb ? 5.8 : 4.6;
-      const fCut = (T.modo === "cruz_puro" ? 440 : 600) + intensidad * 2100 + 320 * Math.sin(s * 0.2);
+      fa.type = "lowpass"; fa.Q.value = esReb ? 5.8 : 4.6;
+      const fCut = (T.modo === "minimal" ? 440 : 600) + intensidad * 2100 + 320 * Math.sin(s * 0.2);
       fa.frequency.setValueAtTime(fCut, t); fa.frequency.exponentialRampToValueAtTime(260, t + dur * 1.1);
       const volA = (esSW ? 0.018 : 0.028) + intensidad * 0.032;
       ga.gain.setValueAtTime(volA, t); ga.gain.exponentialRampToValueAtTime(0.0008, t + dur * 1.15);
@@ -312,15 +312,15 @@ TH.Sonido = (function () {
       oa.start(t); oa.stop(t + dur * 1.2);
     }
 
-    // Stabs menores oscuros con eco punteado (en Ueberrest hacen puerta trance rítmica en pasos 2, 6, 10, 14)
-    const tocaStab = esUeb ? (i16 % 4 === 2) : (i16 === 2 || (compas % 2 === 1 && i16 === 10));
+    // Stabs menores oscuros con eco punteado (en Cavernas hacen puerta trance rítmica en pasos 2, 6, 10, 14)
+    const tocaStab = esReb ? (i16 % 4 === 2) : (i16 === 2 || (compas % 2 === 1 && i16 === 10));
     if (tocaStab) {
       T.stab.forEach((n, idx) => {
         const os = ctx.createOscillator(), fs = ctx.createBiquadFilter(), gs = ctx.createGain();
-        os.type = esUeb ? "sawtooth" : "triangle";
+        os.type = esReb ? "sawtooth" : "triangle";
         os.frequency.setValueAtTime(midiHz(n) * (idx % 2 ? 1.003 : 0.998), t);
-        fs.type = "bandpass"; fs.frequency.value = (esUeb ? 1350 : 920) + intensidad * 1050; fs.Q.value = 1.5;
-        gs.gain.setValueAtTime(esUeb ? 0.028 : 0.032, t); gs.gain.exponentialRampToValueAtTime(0.0008, t + 0.17);
+        fs.type = "bandpass"; fs.frequency.value = (esReb ? 1350 : 920) + intensidad * 1050; fs.Q.value = 1.5;
+        gs.gain.setValueAtTime(esReb ? 0.028 : 0.032, t); gs.gain.exponentialRampToValueAtTime(0.0008, t + 0.17);
         os.connect(fs); fs.connect(gs); gs.connect(musicGain);
         if (delayBus) gs.connect(delayBus);
         os.start(t); os.stop(t + 0.19);
@@ -331,7 +331,7 @@ TH.Sonido = (function () {
   function rotor(emp, activo, cs, wAla) {
     intensidad = activo ? 0.4 + 0.6 * Math.max(emp || 0, wAla || 0) : 0.32;
     if (!rot) return;
-    const T = TEMAS[temaActual] || TEMAS.marte_tribu_cruz, t = ctx.currentTime;
+    const T = TEMAS[temaActual] || TEMAS.marte_base, t = ctx.currentTime;
     const e = TH.clamp(emp || 0, 0, 1), w = TH.clamp(wAla || 0, 0, 1);
     // cada nave conserva su carácter: su rango de frecuencias define el registro (grave o agudo) del motor
     const reg = TH.clamp(((cs.frecuencia_min_Hz || 180) - 160) / 60, 0, 1) * 12; // 0 o 12 semitonos
@@ -387,7 +387,7 @@ TH.Sonido = (function () {
     // Disparo: golpecito corto afinado con la tónica o la quinta del tema (alterna), con caída rápida de tono;
     // suave para que se mezcle con la música en vez de taparla.
     disparo: nv => {
-      const T = TEMAS[temaActual] || TEMAS.marte_tribu_cruz, raiz = (T.subNotas[0] % 12) + 72;
+      const T = TEMAS[temaActual] || TEMAS.marte_base, raiz = (T.subNotas[0] % 12) + 72;
       disparoN = (disparoN + 1) % 4;
       const f = midiHz(raiz + [0, 7, 12, 7][disparoN] + ((nv || 1) > 2 ? 12 : 0));
       pulsoTech(f, f * 0.5, 0.07, 0.05, "triangle", 0, 2.5);
@@ -411,7 +411,7 @@ TH.Sonido = (function () {
     orbe: () => pulsoTech(740, 988, 0.1, 0.04, "sine"),
     rasante: () => { pulsoTech(330, 495, 0.14, 0.035, "sine"); },
     negado: () => { pulsoTech(196, 147, 0.1, 0.05, "sine"); pulsoTech(147, 110, 0.12, 0.05, "sine", 0.08); },
-    fijado: () => { const T = TEMAS[temaActual] || TEMAS.marte_tribu_cruz, f = midiHz((T.subNotas[0] % 12) + 48); pulsoTech(f, f, 0.08, 0.03, "sine"); },
+    fijado: () => { const T = TEMAS[temaActual] || TEMAS.marte_base, f = midiHz((T.subNotas[0] % 12) + 48); pulsoTech(f, f, 0.08, 0.03, "sine"); },
     alerta: () => pulsoTech(784, 659, 0.09, 0.04, "sine"),
     ui: () => pulsoTech(660, 700, 0.04, 0.03, "sine"),
     uiCambio: () => pulsoTech(440, 523, 0.05, 0.035, "sine"),

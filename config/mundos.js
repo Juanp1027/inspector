@@ -3,7 +3,7 @@
 CONFIG.mundos = {
   marte: {
     nivel: 1, nombre: "Marte", subtitulo: "Valles Marineris · Planeta Rojo", dificultad: 1,
-    musica: "marte_tribu_cruz", musica_nombre: "Groove Base · Funk Tribu × Dennis Cruz",
+    musica: "marte_base", musica_nombre: "Groove base",
     descripcion: "Valles inmensos de óxido rojo, cráteres abiertos y arcos naturales bajo Fobos y Deimos.",
     color_niebla: "#9e4b33", color_guia: "#00f5d4",
     semilla_base: 105,
@@ -40,7 +40,7 @@ CONFIG.mundos = {
   },
   cavernas_abisales: {
     nivel: 3, nombre: "Cavernas Abisales", subtitulo: "Centro de la Tierra · Bóveda Subterránea", dificultad: 2,
-    musica: "caverna_ueberrest", musica_nombre: "Dark Techno, Bounce & Trance · Estilo Ueberrest",
+    musica: "caverna_profunda", musica_nombre: "Techno oscuro con rebote",
     descripcion: "Inmensas cavernas subterráneas bajo una bóveda colosal de estalactitas y vetas bioluminiscentes.",
     color_niebla: "#080612", color_guia: "#b84dff",
     semilla_base: 277,
@@ -76,7 +76,7 @@ CONFIG.mundos = {
   },
   titan: {
     nivel: 5, nombre: "Titán", subtitulo: "Luna de Saturno · Bruma Dorada", dificultad: 2,
-    musica: "titan_cruz", musica_nombre: "Minimal Dark Groove · Estilo Dennis Cruz",
+    musica: "titan_minimal", musica_nombre: "Groove mínimo oscuro",
     descripcion: "Cordilleras oscuras sobre valles de metano bajo los enormes anillos dorados de Saturno.",
     color_niebla: "#ba7434", color_guia: "#ffe14a",
     semilla_base: 424,

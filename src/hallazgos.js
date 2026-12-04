@@ -1,4 +1,4 @@
-// Invasores 3D agresivos estilo Space Invaders:
+// Invasores 3D agresivos de invasores:
 // - Siluetas mecatrónicas angulares con pinzas/alas articuladas que laten al ritmo de marcha.
 // - Marcha sincronizada lateral + avance frontal hacia el jugador + aceleración de furia al reducir el grupo.
 // - Picados kamikaze (pasadas de ataque directo) y ráfagas de plasma en abanico / tiro predictivo.
@@ -45,7 +45,7 @@ TH.Hallazgos = (function () {
 
     if (h.tipo === "explorador") {
       // INVASOR · cangrejo de combate: cuerpo ancho y bajo, dos pinzas que se adelantan y laten al ritmo de la marcha,
-      // visor de neón y antenas. Es la silueta Space Invaders llevada a nave.
+      // visor de neón y antenas. Es una silueta de invasor llevada a nave.
       cuerpo([
         { z: -0.42, w: 0.12, ht: 0.08, hb: 0.06 }, { z: -0.3, w: 0.38, ht: 0.2, hb: 0.13 },
         { z: 0.0, w: 0.5, ht: 0.24, hb: 0.16 }, { z: 0.3, w: 0.4, ht: 0.18, hb: 0.13 }, { z: 0.42, w: 0.28, ht: 0.12, hb: 0.1 }
@@ -342,7 +342,7 @@ TH.Hallazgos = (function () {
       ox = Math.sin(t * 1.15) * rad * 1.05;
       oy = Math.cos(t * 1.55) * rad * 0.45 + 0.8;
     } else {
-      // Aceleración clásica Space Invaders: cuantos menos quedan en el grupo, más rápido marchan
+      // Aceleración clásica: cuantos menos quedan en el grupo, más rápido marchan
       const gr = h.grupo;
       const furia = gr ? 1 + 1.25 * (1 - gr.vivos / Math.max(1, gr.total)) : 1;
       if (h.patron === 2 && h.cant > 1) {
@@ -379,7 +379,7 @@ TH.Hallazgos = (function () {
     b.m.position.copy(orig); b.m.lookAt(_vo.copy(orig).add(b.v)); b.m.visible = true;
   }
 
-  // ---------------------------------------------------------------- COMBATE AÉREO (estilo Star Wars)
+  // ---------------------------------------------------------------- COMBATE AÉREO (duelo de cazas)
   // Cada nave enemiga vuela por su cuenta según su papel:
   //  · "pasada" (Invasor): viene de frente disparando, te pasa rozando, se abre y vuelve a dar la vuelta para otra pasada.
   //  · "caza" (Caza Sombra, el difícil): se te pone en la cola, zigzaguea y dispara; si lo fijas con la mira, esquiva.
@@ -461,7 +461,7 @@ TH.Hallazgos = (function () {
     const DE = CONFIG.hallazgos.disparo_enemigo, AT = CONFIG.hallazgos.ataque_invasor;
 
     // 0. ENCUENTROS: al acercarte, el escuadrón se pone DELANTE de ti y te acompaña mientras baja hacia tu nave
-    //    (como las filas de Space Invaders). No lo puedes dejar atrás: lo destruyes o, pasado un tiempo, huye.
+    //    (como filas de invasores). No lo puedes dejar atrás: lo destruyes o, pasado un tiempo, huye.
     let iniciaOleada = 0; H.enCola = false;
     const EN = CONFIG.hallazgos.encuentro;
     if (sNave && sNave.q && EN && H.grupos) {
@@ -499,7 +499,7 @@ TH.Hallazgos = (function () {
       });
     }
 
-    // 1. Marcha sincronizada y lanzamiento de picados kamikaze por grupo (estilo Space Invaders / Galaga)
+    // 1. Marcha sincronizada y lanzamiento de picados kamikaze por grupo (clásica)
     if (H.grupos) {
       H.grupos.forEach(gr => {
         if (gr.vivos <= 0) return;
@@ -560,7 +560,7 @@ TH.Hallazgos = (function () {
       if (h.libre && sNave) volar(H, h, sNave, dt, t);
       posicionarInvasor(tubo, h, t);
 
-      // Animación mecánica de pinzas Space Invaders y anillos giroscópicos
+      // Animación mecánica de pinzas y anillos giroscópicos
       if (h.pinzas) {
         const aPinza = Math.sin(t * 7.5 + h.idx) * 0.32;
         h.pinzas.forEach(pz => { pz.piv.rotation.z = pz.sg * aPinza; });
