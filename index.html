@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>INSPECTOR</title>
 <link rel="stylesheet" href="vendor/fuentes/chakra-petch.css">
-<link rel="stylesheet" href="src/estilo.css?v=20261204i">
+<link rel="stylesheet" href="src/estilo.css?v=20261204k">
 </head>
 <body>
+<!-- Pantalla de carga: se va sola cuando el hangar está listo -->
+<div id="carga"><div class="cg-in"><div class="cg-logo">INSPECTOR</div><div class="cg-barra"><i></i></div></div></div>
 <div id="view"></div>
 <canvas id="hud"></canvas>
 
@@ -32,6 +34,7 @@
     <div class="am-ship-info">
       <div class="am-ship-role" id="naveRol"></div>
       <div class="am-ship-name" id="naveNombre"></div>
+      <div class="am-candado" id="candadoNave"></div>
       <div class="am-ship-stats" id="naveStats"></div>
     </div>
     <button type="button" class="am-arrow" id="btnNaveSig" aria-label="Nave siguiente">►</button>
@@ -49,6 +52,7 @@
         </div>
         <div class="am-stage-mid">
           <div class="am-stage-name" id="mundoNombre">MARTE</div>
+          <div class="am-candado" id="candadoMundo"></div>
           <div class="am-stage-music" id="mundoMusica"></div>
         </div>
         <div class="am-stage-desc" id="mundoDesc"></div>
@@ -101,6 +105,20 @@
   </div>
 </div>
 
+<!-- Créditos -->
+<div id="modalCreditos" class="am-modal" hidden>
+  <div class="am-dialog narrow creditos">
+    <h2>INSPECTOR</h2>
+    <p><b>Diseño y desarrollo</b><br>Juan Pablo Gaviria Suárez</p>
+    <p><b>Música y sonido</b><br>Generados por el juego en tiempo real</p>
+    <p><b>Motor 3D</b><br>three.js r128 · licencia MIT</p>
+    <p><b>Tipografía</b><br>Chakra Petch · SIL Open Font License 1.1</p>
+    <p class="cr-nota">Este juego no recoge datos personales. El progreso y los ajustes se guardan solo en tu equipo.</p>
+    <p class="cr-nota">Versión 0.9 · 2026</p>
+    <div class="am-menu-list"><button type="button" class="am-list-btn primary" id="btnCerrarCreditos">CERRAR</button></div>
+  </div>
+</div>
+
 <!-- Pausa -->
 <div id="pausa" class="am-modal" hidden>
   <div class="am-dialog narrow">
@@ -141,29 +159,30 @@
 </div>
 
 <script src="vendor/three.r128.min.js"></script>
-<script src="src/idioma.js?v=20261204i"></script>
+<script src="src/idioma.js?v=20261204k"></script>
 <script>window.CONFIG = {};</script>
-<script src="config/fisicas.js?v=20261204i"></script>
-<script src="config/naves.js?v=20261204i"></script>
-<script src="config/controles.js?v=20261204i"></script>
-<script src="config/camara.js?v=20261204i"></script>
-<script src="config/tubo.js?v=20261204i"></script>
-<script src="config/mundos.js?v=20261204i"></script>
-<script src="config/hallazgos.js?v=20261204i"></script>
-<script src="config/puntaje.js?v=20261204i"></script>
-<script src="config/armas.js?v=20261204i"></script>
-<script src="config/sonido.js?v=20261204i"></script>
-<script src="src/util.js?v=20261204i"></script>
-<script src="src/tubo.js?v=20261204i"></script>
-<script src="src/efectos.js?v=20261204i"></script>
-<script src="src/nave.js?v=20261204i"></script>
-<script src="src/nave_modelo.js?v=20261204i"></script>
-<script src="src/hallazgos.js?v=20261204i"></script>
-<script src="src/entrada.js?v=20261204i"></script>
-<script src="src/sonido.js?v=20261204i"></script>
-<script src="src/hud.js?v=20261204i"></script>
-<script src="src/ajustes.js?v=20261204i"></script>
-<script src="src/juego.js?v=20261204i"></script>
-<script src="src/tactil.js?v=20261204i"></script>
+<script src="config/fisicas.js?v=20261204k"></script>
+<script src="config/naves.js?v=20261204k"></script>
+<script src="config/controles.js?v=20261204k"></script>
+<script src="config/camara.js?v=20261204k"></script>
+<script src="config/tubo.js?v=20261204k"></script>
+<script src="config/mundos.js?v=20261204k"></script>
+<script src="config/hallazgos.js?v=20261204k"></script>
+<script src="config/puntaje.js?v=20261204k"></script>
+<script src="config/armas.js?v=20261204k"></script>
+<script src="config/sonido.js?v=20261204k"></script>
+<script src="src/util.js?v=20261204k"></script>
+<script src="src/tubo.js?v=20261204k"></script>
+<script src="src/efectos.js?v=20261204k"></script>
+<script src="src/nave.js?v=20261204k"></script>
+<script src="src/nave_modelo.js?v=20261204k"></script>
+<script src="src/hallazgos.js?v=20261204k"></script>
+<script src="src/entrada.js?v=20261204k"></script>
+<script src="src/sonido.js?v=20261204k"></script>
+<script src="src/hud.js?v=20261204k"></script>
+<script src="src/plataforma.js?v=20261204k"></script>
+<script src="src/ajustes.js?v=20261204k"></script>
+<script src="src/juego.js?v=20261204k"></script>
+<script src="src/tactil.js?v=20261204k"></script>
 </body>
 </html>

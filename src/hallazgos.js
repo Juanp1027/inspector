@@ -444,7 +444,7 @@ TH.Hallazgos = (function () {
       h.dispT -= dt;
       const enCono = h.ia === "canonera" ? true : h.vel.lengthSq() > 1 && _des.copy(h.vel).normalize().dot(_rel.clone().divideScalar(Math.max(d, 1e-3))) > 0.9;
       if (h.dispT <= 0 && enCono && d < DE.alcance_activacion_m * 0.7 && d > 4) {
-        h.dispT = C.cadencia_disparo_s * (0.8 + Math.random() * 0.4);
+        h.dispT = C.cadencia_disparo_s * (0.8 + Math.random() * 0.4) * TH.Ajustes.dif().cad;
         h.rafagaN = (C.rafaga || 2) - 1; h.rafT = 0.11; dispararLaser(H, h, sN, d);
       }
     }
@@ -587,25 +587,25 @@ TH.Hallazgos = (function () {
           h.dispT -= dt * furia;
           if (h.dispT <= 0) {
             if (h.esJefe) {
-              const JF = CONFIG.hallazgos.jefe; h.dispT = JF.cadencia_rafaga_s;
+              const JF = CONFIG.hallazgos.jefe; h.dispT = JF.cadencia_rafaga_s * TH.Ajustes.dif().cad;
               const baseDir = _dirP.normalize(), lat = tubo.ramales[0].lat[Math.floor(h.iF)];
               for (let k = 0; k < JF.proyectiles_por_rafaga; k++) {
                 const ab = (k / (JF.proyectiles_por_rafaga - 1) - 0.5) * 0.62;
                 dispararOrbe(H, h.centro, baseDir.clone().addScaledVector(lat, ab), "#ff3d71", 1.1);
               }
             } else if (h.tipo === "acorazado") {
-              h.dispT = h.cfg.cadencia_disparo_s;
+              h.dispT = h.cfg.cadencia_disparo_s * TH.Ajustes.dif().cad;
               const baseDir = _dirP.normalize(), lat = tubo.ramales[0].lat[Math.floor(h.iF)];
               [-0.22, 0, 0.22].forEach(ab => dispararOrbe(H, h.centro, baseDir.clone().addScaledVector(lat, ab), h.cfg.color, 1.05));
             } else if (h.tipo === "centinela") {
               // Tiro predictivo ligero hacia la trayectoria del jugador
-              h.dispT = h.cfg.cadencia_disparo_s;
+              h.dispT = h.cfg.cadencia_disparo_s * TH.Ajustes.dif().cad;
               const tVuelo = dist / DE.velocidad_m_s;
               _pred.copy(sNave.p).addScaledVector(sNave.v, tVuelo * 0.42).sub(h.centro).normalize();
               dispararOrbe(H, h.centro, _pred, h.cfg.color, 1.08);
             } else {
               // Invasores y Cazas Sombra disparan por turnos para mantener lluvia arcade constante pero esquivable
-              h.dispT = h.cfg.cadencia_disparo_s * (0.85 + Math.random() * 0.5);
+              h.dispT = h.cfg.cadencia_disparo_s * (0.85 + Math.random() * 0.5) * TH.Ajustes.dif().cad;
               if (Math.random() < 0.65 || h.enPicado) dispararOrbe(H, h.centro, _dirP.normalize(), h.cfg.color, 0.95);
             }
           }

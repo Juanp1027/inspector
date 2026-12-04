@@ -21,3 +21,9 @@ CONFIG.puntaje = {
     { letra: "C", estrellas: 1, minimo: 0,    color: "#ffb347", titulo: "Cadete Espacial" }
   ]
 };
+
+// Progreso: estrellas acumuladas (entre todos los sectores) que pide cada nave para desbloquearse.
+// Los sectores se abren en orden al completar el anterior.
+CONFIG.progreso = {
+  estrellas_nave: { vortice: 0, condor: 0, rayo: 0, aguja: 3, halcon: 6, topo: 9, titan: 12 }
+};

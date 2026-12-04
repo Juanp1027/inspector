@@ -30,7 +30,7 @@
   const camEst = { h: [] }, camQ = { c: new V(), nOut: new V(), tan: new V() }, balaQ = { c: new V(), nOut: new V(), tan: new V() };
   const _aim = new V(), _o = new V(), _w = new V(), _t = new V(), _rt = new V(), _pc = new V(), _bv = new V();
 
-  function flash(txt, col) { msg.txt = txt; msg.t = 2.1; msg.col = col || null; }
+  function flash(txt, col, dur) { msg.txt = txt; msg.t = dur || 2.1; msg.col = col || null; }
   function popup3D(pos, txt, col) {
     if (!pos) return;
     if (popups.length > 14) popups.shift();
@@ -112,9 +112,10 @@
     addEventListener("resize", resize); resize();
     addEventListener("th-ajustes", resize);
     construirMenu();
-    TH.Ajustes.aplicar();
+    try { TH.Ajustes.aplicar(); } catch (e) { console.error(e); } // un fallo de traducción nunca debe trabar el juego
     construirMundo(sel.semilla);
     prepararHangar();
+    requestAnimationFrame(() => { const cg = $("carga"); if (cg) { cg.classList.add("fuera"); setTimeout(() => cg.remove(), 700); } });
 
     const desbloquearAudio = () => { TH.Sonido.init(); };
     addEventListener("pointerdown", desbloquearAudio, { passive: true });
@@ -145,7 +146,7 @@
     requestAnimationFrame(loop);
   }
 
-  function capturar() { if (TH.Entrada.esToqueReciente()) return; try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
+  function capturar() { if (estado !== "jugando" || TH.Entrada.esToqueReciente()) return; try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
   function resize() {
     const W = innerWidth, Hh = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2), rq = TH.Ajustes.ratio();
     renderer.setPixelRatio(rq); // calidad gráfica elegida en Ajustes (el HUD siempre a resolución completa)
@@ -236,8 +237,38 @@
     return mejor;
   }
 
+  // ---------------- Progreso: sectores y naves que se desbloquean ----------------
+  // Un sector se abre al completar el anterior. Las naves se abren con estrellas acumuladas (C.progreso).
+  // Con ?todo=1 en la dirección todo queda abierto (para probar).
+  const TODO_ABIERTO = /[?&]todo=1/.test(location.search);
+  const estrellasDe = k => +leerLS(`th_stars_${k}`, "0");
+  const estrellasTotales = () => LISTA_MUNDOS.reduce((a, k) => a + estrellasDe(k), 0);
+  function mundoAbierto(k) {
+    const i = LISTA_MUNDOS.indexOf(k);
+    return TODO_ABIERTO || i <= 0 || estrellasDe(LISTA_MUNDOS[i - 1]) > 0;
+  }
+  const estrellasNave = k => (C.progreso && C.progreso.estrellas_nave && C.progreso.estrellas_nave[k]) || 0;
+  const naveAbierta = k => TODO_ABIERTO || estrellasTotales() >= estrellasNave(k);
+
+  // Primeras partidas: consejos cortos en pantalla según el control que uses
+  function consejos() {
+    if (leerLS("th_tutorial", "0") === "1" || !J) return;
+    const et = TH.Entrada.etiquetas(), en = TH.Idioma.actual() === "en", f = et.familia;
+    const mover = f === "teclado" ? "W A S D" : f === "tactil" ? (en ? "LEFT HALF" : "MITAD IZQUIERDA") : (en ? "LEFT STICK" : "STICK IZQUIERDO");
+    const L = [
+      [1.5, en ? `MOVE: ${mover}` : `MUÉVETE: ${mover}`],
+      [6, en ? `HOLD [${et.apuntar[0]}] TO LOCK ON` : `MANTÉN [${et.apuntar[0]}] PARA FIJAR BLANCO`],
+      [11, en ? `[${et.disparar[0]}] FIRE` : `[${et.disparar[0]}] DISPARA`],
+      [17, en ? "FLY THROUGH CYAN PORTALS: ENERGY + SHIELD" : "CRUZA LOS PORTALES CIAN: ENERGÍA Y ESCUDO"],
+      [24, en ? `[${et.escudo[0]}] SHIELD · [${et.sobre[0]}] ATTACK ×2 · [${et.hiper[0]}] HYPER` : `[${et.escudo[0]}] ESCUDO · [${et.sobre[0]}] ATAQUE ×2 · [${et.hiper[0]}] HIPER`]
+    ];
+    J.consejo = J.consejo || 0;
+    if (J.consejo < L.length && J.tiempo >= L[J.consejo][0]) { flash(L[J.consejo][1], "#00f5d4", 3.6); J.consejo++; }
+  }
+
   // ---------------- Partida ----------------
   function nuevaPartida() {
+    if (!mundoAbierto(sel.mundo) || !naveAbierta(sel.nave)) { TH.Sonido.init(); TH.Sonido.negado(); if (estado !== "menu") { estado = "menu"; mostrar("menu"); } syncMenu(); return; }
     TH.Sonido.init();
     $("modalAyuda").hidden = true;
     mundoPartida = sel.mundo;
@@ -256,7 +287,7 @@
     s.escudoT = 0; s.sobreT = 0; s.hiperT = 0; s.blanco = null; s.apuntandoLT = false; corredorT = -99;
     mod.escudo.visible = false;
     TH.Efectos.limpiar(fx); acc = 0; cadT = 0; danoT = 0; s.camPos = null; camEst.h = [];
-    estado = "jugando"; mostrar(null); tPausa = performance.now();
+    estado = "jugando"; mostrar(null); tPausa = performance.now(); TH.Plataforma.evento("inicio");
     flash(`SECTOR 0${mu.nivel} // ${mu.nombre.toUpperCase()}`, mu.color_guia);
   }
 
@@ -267,7 +298,7 @@
 
   function pausar() {
     if (estado !== "jugando") return;
-    estado = "pausa"; tPausa = performance.now();
+    estado = "pausa"; tPausa = performance.now(); TH.Plataforma.evento("pausa");
     const mu = C.mundos[mundoPartida || sel.mundo];
     $("pausaInfo").textContent = `SECTOR 0${mu.nivel} // ${mu.nombre.toUpperCase()} // ${C.naves[sel.nave].nombre.toUpperCase()}`;
     actualizarBotonMundoPausa();
@@ -277,7 +308,7 @@
   function continuar() {
     $("modalAyuda").hidden = true;
     if (mundoPartida) { sel.mundo = mundoPartida; guardarLS("th_mundo", sel.mundo); TH.Sonido.setTema(C.mundos[sel.mundo].musica); }
-    estado = "jugando"; mostrar(null); acc = 0; tPausa = performance.now(); capturar();
+    estado = "jugando"; mostrar(null); acc = 0; tPausa = performance.now(); TH.Plataforma.evento("inicio"); capturar();
   }
   function alMenu() {
     $("modalAyuda").hidden = true;
@@ -366,7 +397,7 @@
     }
 
     s.rp.lerpVectors(s.pp, s.p, acc / h);
-    J.tiempo += dt; hitT = Math.max(0, hitT - dt);
+    J.tiempo += dt; hitT = Math.max(0, hitT - dt); consejos();
 
     TH.dir(s.aimYaw, s.aimPitch, _aim); _o.copy(s.p).addScaledVector(_aim, 0.4 * cn.modelo.escala);
     const FJ = C.armas.fijacion;
@@ -415,7 +446,7 @@
       if (s.escudoT > 0 || s.hiperT > 0) {
         TH.Sonido.impacto(); flash("ESCUDO BLOQUEÓ IMPACTO", PO.escudo.color);
       } else {
-        const dWh = C.hallazgos.disparo_enemigo.dano_Wh * evH.golpesPlasma;
+        const dWh = C.hallazgos.disparo_enemigo.dano_Wh * evH.golpesPlasma * TH.Ajustes.dif().dano;
         s.E -= dWh; J.golpe = { t: 1.0, pct: dWh / s.Emax * 100 };
         danoT = Math.min(1, danoT + 0.55); J.toques++;
         if (J.nivelArma > 1) { J.nivelArma--; flash("IMPACTO // CAÑÓN BAJÓ DE NIVEL", "#ff3d71"); }
@@ -628,9 +659,12 @@
       if (J.toques === 0) total += P.bono_sin_toques;
       total += Math.round(pc * 100 * P.bono_bateria_por_porciento);
     }
+    total = Math.round(total * TH.Ajustes.dif().puntos);
     const rg = ok ? rangoDe(total) : { letra: "—", estrellas: 0, color: "#ff3d71", titulo: "Misión fallida" };
     const mu = C.mundos[sel.mundo], idxM = LISTA_MUNDOS.indexOf(sel.mundo);
 
+    if (ok) guardarLS("th_tutorial", "1");
+    TH.Plataforma.evento(ok ? "logro" : "fin");
     if (ok) {
       const mejor = +leerLS(`th_best_${sel.mundo}`, "0");
       if (total > mejor) guardarLS(`th_best_${sel.mundo}`, String(total));
@@ -991,6 +1025,8 @@
     TH.Ajustes.construir();
     const abrirAjustes = () => { TH.Sonido.init(); $("modalAjustes").hidden = false; modalIdx = 0; TH.Ajustes.pintar(); pintarSeleccion(); };
     $("btnAbrirAjustes").onclick = abrirAjustes; $("btnAjustesPausa").onclick = abrirAjustes;
+    $("btnCreditos").onclick = () => { $("modalCreditos").hidden = false; };
+    $("btnCerrarCreditos").onclick = () => { $("modalCreditos").hidden = true; };
     $("btnCerrarAjustes").onclick = () => { $("modalAjustes").hidden = true; modalIdx = 0; pintarSeleccion(); };
     $("btnAyudaPausa").onclick = () => { $("modalAyuda").hidden = false; pintarSeleccion(); };
     $("btnCerrarAyuda").onclick = () => { $("modalAyuda").hidden = true; pintarSeleccion(); };
@@ -1044,6 +1080,11 @@
     $("mundoNum").textContent = `SECTOR ${mu.nivel} / ${LISTA_MUNDOS.length}`;
     $("mundoEstrellas").textContent = estrellasTxt(stars);
     $("mundoNombre").textContent = mu.nombre;
+    const mAb = mundoAbierto(sel.mundo), nAb = naveAbierta(sel.nave);
+    $("stageCard").classList.toggle("bloq", !mAb); $("filaNave").classList.toggle("bloq", !nAb);
+    $("btnIniciar").classList.toggle("bloq", !mAb || !nAb);
+    $("candadoMundo").textContent = mAb ? "" : "🔒";
+    $("candadoNave").textContent = nAb ? "" : `🔒 ★ ${estrellasTotales()} / ${estrellasNave(sel.nave)}`;
     $("mundoMusica").textContent = "";
     $("mundoDesc").textContent = "";
     $("stageCard").style.setProperty("--wcol", mu.color_guia);
@@ -1095,6 +1136,10 @@
     const pulsoX = rx.pulso || (inp.ev.has("derecha") ? 1 : inp.ev.has("izquierda") ? -1 : 0);
     const pulsoY = ry.pulso || (inp.ev.has("abajo") ? 1 : inp.ev.has("arriba") ? -1 : 0);
 
+    if (!$("modalCreditos").hidden) {
+      if (inp.ev.has("aceptar") || inp.ev.has("volver") || inp.ev.has("pausa")) { $("modalCreditos").hidden = true; TH.Sonido.ui(); }
+      return;
+    }
     if (!$("modalAjustes").hidden) {
       // panel de ajustes: arriba/abajo elige fila, izquierda/derecha cambia el valor, A acepta, B cierra
       const bs = botonesModalActivo();
