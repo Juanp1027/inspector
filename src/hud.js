@@ -216,20 +216,24 @@ TH.HUD = (function () {
     //    (hacia dónde dispara). Al apuntar, la cruz se vuelve dorada; con blanco enganchado aparece un rombo girando.
     {
       const mc = d.miraCerca && d.miraCerca.ok ? d.miraCerca : { x: W / 2, y: H / 2 };
-      trazarContraste(c, "#8cffc1", 2.4, () => {
+      // sutil: más pequeña, trazo fino y semitransparente (Juan Pablo la veía demasiado)
+      c.save(); c.globalAlpha = 0.5;
+      trazarContraste(c, "#8cffc1", 1.4, () => {
         const x = mc.x, y = mc.y;
-        c.moveTo(x - 44 * esc, y); c.lineTo(x - 18 * esc, y); c.lineTo(x - 9 * esc, y + 8 * esc); c.lineTo(x, y);
-        c.lineTo(x + 9 * esc, y + 8 * esc); c.lineTo(x + 18 * esc, y); c.lineTo(x + 44 * esc, y);
+        c.moveTo(x - 30 * esc, y); c.lineTo(x - 13 * esc, y); c.lineTo(x - 6.5 * esc, y + 5.5 * esc); c.lineTo(x, y);
+        c.lineTo(x + 6.5 * esc, y + 5.5 * esc); c.lineTo(x + 13 * esc, y); c.lineTo(x + 30 * esc, y);
       });
+      c.restore();
     }
     if (d.mira && d.mira.ok) {
       const mx = d.mira.x, my = d.mira.y, colM = d.apuntandoLT || d.mira.enganchado ? HC.gold : HC.amber;
-      if (d.mira.enganchado) { c.save(); c.translate(mx, my); c.rotate(d.t * 3); rombo(c, 0, 0, 22 * esc, HC.gold, 2.2); c.restore(); }
-      trazarContraste(c, colM, 2.5, () => {
-        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([sx, sy]) => { c.moveTo(mx + sx * 7 * esc, my + sy * 7 * esc); c.lineTo(mx + sx * 17 * esc, my + sy * 17 * esc); });
+      if (d.mira.enganchado) { c.save(); c.translate(mx, my); c.rotate(d.t * 3); rombo(c, 0, 0, 17 * esc, alfa(HC.gold, 0.7), 1.6); c.restore(); }
+      c.save(); c.globalAlpha = d.apuntandoLT || d.mira.enganchado ? 0.85 : 0.6;
+      trazarContraste(c, colM, 1.5, () => {
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([sx, sy]) => { c.moveTo(mx + sx * 5 * esc, my + sy * 5 * esc); c.lineTo(mx + sx * 12 * esc, my + sy * 12 * esc); });
       });
-      c.fillStyle = "rgba(0,0,0,.85)"; c.fillRect(mx - 3.5, my - 3.5, 7, 7);
-      c.fillStyle = colM; c.fillRect(mx - 2.5, my - 2.5, 5, 5);
+      c.fillStyle = colM; c.fillRect(mx - 1.5, my - 1.5, 3, 3);
+      c.restore();
       if (d.hitT > 0) {
         const hr = 11 * esc;
         trazarContraste(c, "#ffffff", 2.4, () => {
