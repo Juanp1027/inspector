@@ -513,7 +513,7 @@
 
     if (tubo.portalMat) tubo.portalMat.color.setHex((!H.jefe || H.jefe.destruido) ? 0x00f5d4 : 0xff3d71);
 
-    const emp = s.T / (cn.empuje_peso * cn.masa_kg * C.fisicas.gravedad_m_s2);
+    const emp = s.T / (cn.empuje_peso * cn.masa_kg * C.fisicas.gravedad_m_s2) * (TH.Entorno && TH.Entorno.vacio ? 2.2 : 1); // sin gravedad el empuje es menor: se escala para el sonido
     TH.Sonido.rotor(TH.clamp(emp, 0, 1), s.E > 0, cn.sonido, s.w || 0);
     alertaT -= dt;
     if (s.E / s.Emax * 100 < C.sonido.alerta_bateria_porciento && alertaT <= 0) { TH.Sonido.alerta(); alertaT = 1; }

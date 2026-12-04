@@ -16,6 +16,9 @@
   terrestre (con poca gravedad la batería dura más).
 - Al empezar cada sector: «VACÍO · 0,13 G · PROPULSORES IÓNICOS» o «ATMÓSFERA · 0,38 G · ROTORES».
 - Prueba: flotando 3 s y avanzando 3 s en cada mundo, sin errores; velocidad ~21 m/s (Titán ~16).
+- Las alas se quedan (es un juego): sin aire no sustentan, pero la nave sigue girando en modo crucero con RCS.
+- Escombros de explosiones caen con la gravedad local (en gravedad cero flotan). Proyectiles en línea recta (sin
+  cambios). El sonido del motor en el vacío se escala porque el empuje es menor sin peso que sostener.
 
 ## 2026/12/04 (8): cada mundo cambia al avanzar: 4 zonas (Claude Code)
 

@@ -159,7 +159,9 @@ TH.Efectos = (function () {
     fx.escombros.forEach(e => {
       if (e.t <= 0) return;
       e.t -= dt;
-      e.v.y -= 8.5 * dt;
+      // los escombros caen con la gravedad del lugar (en gravedad cero siguen flotando y girando)
+      const gE = TH.Entorno && TH.Entorno.gravedad_m_s2 !== undefined ? TH.Entorno.gravedad_m_s2 : 9.81;
+      e.v.y -= gE * 0.87 * dt;
       e.m.position.addScaledVector(e.v, dt);
       e.m.rotation.x += e.rv.x * dt; e.m.rotation.y += e.rv.y * dt; e.m.rotation.z += e.rv.z * dt;
       const k = Math.max(0, e.t / e.t0);
