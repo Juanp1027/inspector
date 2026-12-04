@@ -399,10 +399,10 @@ TH.NaveModelo = (function () {
       const mPl = new THREE.MeshBasicMaterial({ color: m.color_estela, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
       const mPl2 = mPl.clone();
       const matCupula = new THREE.MeshStandardMaterial({ color: m.color_casco, metalness: 0.35, roughness: 0.28, envMapIntensity: 1.2, side: THREE.DoubleSide });
-      const perfCup = [];
-      for (let k = 0; k <= 12; k++) { const a = k / 12 * Math.PI / 2; perfCup.push(new THREE.Vector2(rI * 1.01 * Math.cos(a), h * 0.47 + rI * 0.5 * Math.sin(a))); }
-      const cupula = new THREE.Mesh(new THREE.LatheGeometry(perfCup.reverse(), 40), matCupula); ionico.add(cupula);
-      const pin = new THREE.Mesh(new THREE.SphereGeometry(rI * 0.09, 16, 10), acento); pin.position.y = h * 0.47 + rI * 0.49; ionico.add(pin);
+      // tapa plana al ras de la admisión, con un bisel fino en el borde (sin bulto)
+      const perfCup = [[0, h * 0.5], [rI * 0.88, h * 0.5], [rI * 1.0, h * 0.47], [rI * 1.01, h * 0.42]].map(([r, y]) => new THREE.Vector2(r, y));
+      const cupula = new THREE.Mesh(new THREE.LatheGeometry(perfCup, 40), matCupula); ionico.add(cupula);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(rI * 0.1, rI * 0.1, h * 0.012, 24), acento); pin.position.y = h * 0.503; ionico.add(pin);
       // tobera de campana (convergente–divergente) que asoma por la salida del ducto
       const y0 = -h * 0.42, perfTob = [[rI * 0.7, y0], [rI * 0.5, y0 - h * 0.1], [rI * 0.42, y0 - h * 0.16], [rI * 0.5, y0 - h * 0.26], [rI * 0.66, y0 - h * 0.42], [rI * 0.8, y0 - h * 0.58], [rI * 0.84, y0 - h * 0.62]]
         .map(([r, y]) => new THREE.Vector2(r, y));

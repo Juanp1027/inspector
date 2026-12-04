@@ -6,6 +6,7 @@
   propulsora: cúpula lisa del color del casco con un punto de acento tapando la admisión, y tobera de campana en
   titanio pulido (convergente–divergente) con borde de acento, garganta de plasma y cono interior que brilla con el
   empuje. Revisado en el hangar de Europa con Vórtice, Halcón y Topo.
+- La cúpula redonda no le gustó: ahora es una tapa plana al ras de la admisión, con bisel fino y un punto de acento.
 
 ## 2026/12/04 (9): física según el lugar: hélices solo donde hay aire (Claude Code)
 
