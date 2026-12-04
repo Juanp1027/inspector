@@ -30,6 +30,7 @@ CONFIG.tubo = {
     densidad_por_100m: 0.95,
     separacion_min_m: 68,
     sin_obstaculos_inicio_m: 95,
+    porticos: false,   // pórticos de dos columnas con viga sobre el camino: quitados (a Juan Pablo no le gustaban)
     rotores: false,          // sin barras láser giratorias (Juan Pablo: se veían raras)
     giro_rotor_grados_s: 34,
     grosor_m: 0.38,

@@ -142,7 +142,7 @@ TH.Hallazgos = (function () {
         const c = main.pts[i], la = main.lat[i], up = main.up[i], tn = main.tan[i];
         const basis = new THREE.Matrix4().makeBasis(la, up, tn);
 
-        if (tubo.ab && (tubo.ab.modo === "planeta" || tubo.ab.modo === "caverna") && rnd() < 0.65) {
+        if (OB.porticos !== false && tubo.ab && (tubo.ab.modo === "planeta" || tubo.ab.modo === "caverna") && rnd() < 0.65) {
           const g = new THREE.Group(); g.position.copy(c); g.quaternion.setFromRotationMatrix(basis);
           const ABc = tubo.ab.cfg, R = ABc.radio_ruta_m * 0.95;
           const colRoca = ABc.color_roca || "#542114", colCris = ABc.color_cristal || "#ff9a4d";

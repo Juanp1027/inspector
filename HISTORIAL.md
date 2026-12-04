@@ -1,5 +1,10 @@
 # Historial: Inspector (antes «Tubo Hallazgos»)
 
+## 2026/12/04 (12): sin pórticos de columnas (Claude Code)
+
+- Se quitaron los pórticos (dos columnas de roca con viga sobre el camino, «como para pasar entre ellas»):
+  `obstaculos.porticos: false` en `config/tubo.js`. Los arcos naturales de la zona 3 y los pilares lejanos siguen.
+
 ## 2026/12/04 (11): Rayo sin ventilador y naves sin pixelado (Claude Code)
 
 - Rayo: se quitó el ventilador dorsal redondo con rejilla; lomo liso. Chevron en gris claro (#b9c4d1): el blanco
