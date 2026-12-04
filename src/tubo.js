@@ -702,7 +702,8 @@ TH.Tubo = (function () {
       });
       const fL = escalaLargo(tubo), nRocas = Math.round((T.rocas_cantidad || 0) * fL);
       for (let v = 0; v < 4; v++) poblar(Math.round(nRocas / 4), rocaGeo(v + 1, { color: AB.color_roca, detalle: 3, crateres: 3 }), matRocaD, 0.5, 1.3, 1.0, 5.0, false);
-      poblar(Math.round((T.cristales_cantidad || 0) * fL), new THREE.OctahedronGeometry(1, 0), matCris, 1.8, 4.2, 0.8, 2.8, false);
+      // cristales sueltos en el suelo (se veían como pirámides amarillas): solo en las cavernas
+      if (ab.modo === "caverna") poblar(Math.round((T.cristales_cantidad || 0) * fL), new THREE.OctahedronGeometry(1, 0), matCris, 1.8, 4.2, 0.8, 2.8, false);
 
       decoradoZonasSuelo(tubo, grupo, ab, AB, mu, main, matRocaD, matCris, rnD);
 

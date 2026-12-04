@@ -4,6 +4,8 @@
 
 - Se quitaron los pórticos (dos columnas de roca con viga sobre el camino, «como para pasar entre ellas»):
   `obstaculos.porticos: false` en `config/tubo.js`. Los arcos naturales de la zona 3 y los pilares lejanos siguen.
+- Se quitaron los cristales sueltos medio enterrados en el suelo de los planetas (se veían como pirámides amarillas).
+  Quedan en las cavernas y el campo de cristales gigantes de la zona 4.
 
 ## 2026/12/04 (11): Rayo sin ventilador y naves sin pixelado (Claude Code)
 
