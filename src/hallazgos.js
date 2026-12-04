@@ -229,9 +229,12 @@ TH.Hallazgos = (function () {
       const r = tubo.ramales[0], iF = s / ds;
       if (iF < 3 || iF > r.n - 6) continue;
 
-      let x = rnd() * tot, ti = 0; while (ti < tipos.length - 1 && x > cfg.tipos[tipos[ti]].peso) { x -= cfg.tipos[tipos[ti]].peso; ti++; }
-      const tipo = tipos[ti], c = cfg.tipos[tipo];
-      const cant = Math.round(TH.rango(rnd, c.tamano_grupo || [2, 4]));
+      // Enemigos según la zona del camino: al principio exploradores; al final, cazas sombra y acorazados
+      const zk = TH.Zonas.indice(s / tubo.L), perm = TH.Zonas.TIPOS[zk].filter(k => cfg.tipos[k]);
+      const totZ = perm.reduce((a, k) => a + cfg.tipos[k].peso, 0);
+      let x = rnd() * totZ, ti = 0; while (ti < perm.length - 1 && x > cfg.tipos[perm[ti]].peso) { x -= cfg.tipos[perm[ti]].peso; ti++; }
+      const tipo = perm[ti], c = cfg.tipos[tipo];
+      const cant = Math.round(TH.rango(rnd, c.tamano_grupo || [2, 4])) + TH.Zonas.EXTRA_GRUPO[zk];
       const patron = (rnd() * 3) | 0; // 0 grilla Invader, 1 formación en V, 2 órbita agresiva
       const gr = {
         id: idGr++, total: cant, vivos: cant, faseMarcha: rnd() * 6.28,
@@ -248,7 +251,7 @@ TH.Hallazgos = (function () {
         const nCols = cant >= 5 ? Math.ceil(cant / 2) : cant;
         const u = nCols > 1 ? (colIdx / (nCols - 1) - 0.5) : 0;
         const iM = TH.clamp(iF + fila * 3.5 + (patron === 1 ? Math.abs(u) * 6 : 0), 2, r.n - 4);
-        const vidaEsc = (c.vida || 1) * (1 + (nvMundo - 1) * 0.12);
+        const vidaEsc = (c.vida || 1) * (1 + (nvMundo - 1) * 0.12) * TH.Zonas.VIDA[zk];
         const h = {
           tipo, cfg: c, k: 0, iF0: iM, iF: iM, u0: u, fila, patron, fase: rnd() * 6.28, idx: m, cant,
           grupo: gr, vida: vidaEsc, vidaMax: vidaEsc,

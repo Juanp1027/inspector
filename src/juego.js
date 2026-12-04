@@ -266,6 +266,33 @@
     if (J.consejo < L.length && J.tiempo >= L[J.consejo][0]) { flash(L[J.consejo][1], "#00f5d4", 3.6); J.consejo++; }
   }
 
+  // ---------------- Zonas: aviso al entrar y ambiente que cambia (niebla, luz, música) ----------------
+  const _cZ = new THREE.Color(), _cZ2 = new THREE.Color();
+  function ambienteZona(dt) {
+    if (!tubo || !tubo.mundo || !tubo.mundo.abierto || !s || !s.q) return;
+    const mu = tubo.mundo, AB = mu.abierto, L = tubo.L, sp = TH.clamp(s.q.s, 0, L), modo = AB.modo;
+    const k = TH.Zonas.indice(sp / L);
+    if (J.zona === undefined) J.zona = 0;
+    if (k !== J.zona) {
+      J.zona = k; TH.Sonido.zona(k); TH.Sonido.mejora();
+      flash(`ZONA ${k + 1} // ${TH.Zonas.nombre(modo, k)}`, mu.color_guia, 2.8);
+    }
+    // mezcla suave del ambiente de las 4 zonas
+    let fN = 0, fL = 0; _cZ.setRGB(0, 0, 0);
+    for (let z = 0; z < TH.Zonas.N; z++) {
+      const w = TH.Zonas.peso(sp, L, z, 80); if (w <= 0) continue;
+      const A = TH.Zonas.AMB[z]; fN += w * A.niebla; fL += w * A.luz;
+      _cZ2.set(mu.color_niebla);
+      if (A.tinte === "oscuro") _cZ2.multiplyScalar(1 - A.k);
+      else if (A.tinte === "cristal") _cZ2.lerp(new THREE.Color(AB.color_cristal), A.k);
+      else if (A.tinte === "guia") _cZ2.lerp(new THREE.Color(mu.color_guia), A.k * 0.6);
+      _cZ.r += _cZ2.r * w; _cZ.g += _cZ2.g * w; _cZ.b += _cZ2.b * w;
+    }
+    scene.fog.color.copy(_cZ); scene.background.copy(_cZ);
+    scene.fog.near = AB.niebla_cerca_m * fN; scene.fog.far = AB.niebla_lejos_m * fN;
+    luzSol.intensity = AB.luz_sol * fL; luzCielo.intensity = AB.luz_cielo * (0.4 + 0.6 * fL);
+  }
+
   // ---------------- Partida ----------------
   function nuevaPartida() {
     if (!mundoAbierto(sel.mundo) || !naveAbierta(sel.nave)) { TH.Sonido.init(); TH.Sonido.negado(); if (estado !== "menu") { estado = "menu"; mostrar("menu"); } syncMenu(); return; }
@@ -281,8 +308,9 @@
     J = {
       puntos: 0, racha: 1, tUltimo: -99, base: 0, centro: 0, maniobras: 0, penal: 0, tiempo: 0,
       disparos: 0, aciertos: 0, toques: 0, eliminados: 0, rasantes: 0, sMax: s.q.s,
-      nivelArma: 1, poder: AR.poderes.carga_inicial, misiles: AR.misiles.guiado.inicial, acumMisil: 0
+      nivelArma: 1, poder: AR.poderes.carga_inicial, misiles: AR.misiles.guiado.inicial, acumMisil: 0, zona: 0
     };
+    TH.Sonido.zona(0);
     puntosVis = 0; popups = []; hitT = 0;
     s.escudoT = 0; s.sobreT = 0; s.hiperT = 0; s.blanco = null; s.apuntandoLT = false; corredorT = -99;
     mod.escudo.visible = false;
@@ -398,6 +426,7 @@
 
     s.rp.lerpVectors(s.pp, s.p, acc / h);
     J.tiempo += dt; hitT = Math.max(0, hitT - dt); consejos();
+    ambienteZona(dt);
 
     TH.dir(s.aimYaw, s.aimPitch, _aim); _o.copy(s.p).addScaledVector(_aim, 0.4 * cn.modelo.escala);
     const FJ = C.armas.fijacion;

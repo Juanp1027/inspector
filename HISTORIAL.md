@@ -1,5 +1,22 @@
 # Historial: Inspector (antes «Tubo Hallazgos»)
 
+## 2026/12/04 (8): cada mundo cambia al avanzar: 4 zonas (Claude Code)
+
+- Juan Pablo: que los mundos no sean iguales todo el camino; que al avanzar cambie todo, también los enemigos.
+- `src/zonas.js`: el camino se divide en 4 zonas con transición suave. Al entrar a cada una sale «ZONA n // NOMBRE» y
+  un acorde.
+  - Planeta: llanura → cañón (paredes más cerca y más altas, peñascos) → bosque de pilares de roca y arcos naturales
+    sobre el camino → campo de cristales gigantes.
+  - Caverna: galería → garganta (techo 40 % más bajo) → gruta de cristal → núcleo.
+  - Espacio: campo abierto → muro de asteroides (más cerca y colisionables) → cementerio de naves (cascos, anillos
+    rotos, vigas, luces de emergencia) → hielo profundo (asteroides claros con brillo).
+- Enemigos por zona (`TH.Zonas.TIPOS`): exploradores al principio; artilleros en la 2; cazas sombra en la 3;
+  acorazados en la 4. Grupos +1 y algo más de vida en las zonas 3–4.
+- Ambiente por zona: niebla, color del cielo y luz cambian suave (cañón más oscuro y cerrado, tinte de cristal,
+  tinte del color guía al final). La música sube de intensidad con cada zona. Suelo teñido por zona.
+- Las pruebas se hicieron teletransportando la nave por el camino en el panel; pudieron quedar récords de prueba en
+  ese navegador.
+
 ## 2026/12/04 (7): mira como en el simulador de SIATA (Claude Code)
 
 - A Juan Pablo no le gustaban las dos rayas verticales. Vuelve la mira del simulador de SIATA (`src/hud.js`, sección

@@ -6,7 +6,7 @@
 TH.Sonido = (function () {
   let ctx = null, master = null, comp = null, musicGain = null, delayBus = null, delayNode = null, delayFilter = null, sfxGain = null;
   let on = CONFIG.sonido.activo, musOn = CONFIG.sonido.musica_activa !== false;
-  let kM = 1, kE = 1; // volumen elegido en Ajustes (1 = normal)
+  let kM = 1, kE = 1, zonaExtra = 0; // zonaExtra: la música se intensifica al avanzar por las zonas // volumen elegido en Ajustes (1 = normal)
   const VOL_SFX = CONFIG.sonido.volumen_efectos || 0.6;
   let rot = null, esc = null, ruidoBuf = null, satDrive = null;
   let seqTimer = null, step = 0, nextNoteT = 0, intensidad = 0.35;
@@ -330,7 +330,7 @@ TH.Sonido = (function () {
   }
 
   function rotor(emp, activo, cs, wAla) {
-    intensidad = activo ? 0.4 + 0.6 * Math.max(emp || 0, wAla || 0) : 0.32;
+    intensidad = Math.min(1, (activo ? 0.4 + 0.6 * Math.max(emp || 0, wAla || 0) : 0.32) + zonaExtra);
     if (!rot) return;
     const T = TEMAS[temaActual] || TEMAS.marte_base, t = ctx.currentTime;
     const e = TH.clamp(emp || 0, 0, 1), w = TH.clamp(wAla || 0, 0, 1);
@@ -419,6 +419,7 @@ TH.Sonido = (function () {
     meta: () => [220, 261.6, 329.6, 440, 523.3, 659.3].forEach((f, i) => pulsoTech(f, f, 0.5, 0.06, "sine", i * 0.11)),
     alternar() { on = !on; if (sfxGain) sfxGain.gain.value = on ? VOL_SFX * kE : 0; return on; },
     alternarMusica() { musOn = !musOn; if (musicGain) musicGain.gain.value = musOn ? (CONFIG.sonido.volumen_musica || 0.66) * kM : 0; return musOn; },
+    zona(k) { zonaExtra = 0.07 * (k || 0); },
     // Volúmenes desde Ajustes (0 = apagado)
     volumenes(m, e) {
       kM = m; kE = e; musOn = m > 0; on = e > 0;

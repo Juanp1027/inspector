@@ -75,9 +75,9 @@ TH.Tubo = (function () {
     x0 -= T.margen_m; x1 += T.margen_m; z0 -= T.margen_m; z1 += T.margen_m;
     const st = T.paso_m, nx = Math.ceil((x1 - x0) / st) + 1, nz = Math.ceil((z1 - z0) / st) + 1;
     const hs = new Float32Array(nx * nz), ht = esCaverna ? new Float32Array(nx * nz) : null;
-    const alto = new Float32Array(nx * nz), det = new Float32Array(nx * nz), muestras = [];
+    const alto = new Float32Array(nx * nz), det = new Float32Array(nx * nz), zs = new Float32Array(nx * nz), muestras = [];
     for (let i = 0; i < n; i += Math.max(1, Math.round(5 / ds))) {
-      muestras.push({ x: main.pts[i].x, z: main.pts[i].z, y: main.pts[i].y - AB.altura_ruta_m });
+      muestras.push({ x: main.pts[i].x, z: main.pts[i].z, y: main.pts[i].y - AB.altura_ruta_m, s: i * ds });
     }
     const rn = TH.rng(semilla * 3 + 11), ondas = [], crateres = [];
     for (let k = 0; k < 6; k++) {
@@ -92,10 +92,10 @@ TH.Tubo = (function () {
 
     for (let iz = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++) {
       const x = x0 + ix * st, z = z0 + iz * st;
-      let sw = 0, sy = 0, dm = 1e18, yn = 0;
+      let sw = 0, sy = 0, dm = 1e18, yn = 0, sN = 0;
       for (const m of muestras) {
         const dx = x - m.x, dz = z - m.z, d2 = dx * dx + dz * dz;
-        if (d2 < dm) { dm = d2; yn = m.y; }
+        if (d2 < dm) { dm = d2; yn = m.y; sN = m.s; }
         if (d2 < 9 * s2) { const w = Math.exp(-d2 / s2); sw += w; sy += w * m.y; }
       }
       const dmin = Math.sqrt(dm);
@@ -103,7 +103,9 @@ TH.Tubo = (function () {
       if (dmin < 22) y = Math.min(y, yn); // cuenca amplia y abierta
       let ru = 0; for (const o of ondas) ru += o.w * (0.5 + 0.5 * Math.sin(o.kx * x + o.kz * z + o.ph)); ru /= wTot;
       const micro = 0.5 + 0.5 * Math.sin(x * 0.12 + z * 0.09) * Math.cos(x * 0.07 - z * 0.11);
-      const f = TH.sstep(T.inicio_colinas_m, T.fin_colinas_m, dmin);
+      // Zona 2 (cañón / garganta): paredes más cerca del camino y más altas
+      const wC = TH.Zonas.peso(sN, tubo.L, 1, 90);
+      const f = TH.sstep(T.inicio_colinas_m * (1 - 0.7 * wC), T.fin_colinas_m * (1 - 0.55 * wC), dmin);
 
       let cr = 0;
       if (!esCaverna && dmin > 26) {
@@ -113,17 +115,18 @@ TH.Tubo = (function () {
         }
       }
       const idx = iz * nx + ix;
-      hs[idx] = y + T.colinas_m * f * (0.28 + 0.72 * TH.sstep(0.12, 0.92, ru)) + cr + 1.1 * (micro - 0.5);
+      hs[idx] = y + T.colinas_m * (1 + 1.1 * wC) * f * (0.28 + 0.72 * TH.sstep(0.12, 0.92, ru)) + cr + 1.1 * (micro - 0.5);
+      zs[idx] = sN;
       if (esCaverna) {
         // Bóveda gigante de caverna: muy alta en el valle central (~64 m) y baja cerrando la caverna a 150 m a los lados
         const cierre = TH.sstep(75, 220, dmin) * 34;
         const domoRuido = Math.sin(x * 0.045 + z * 0.038) * 6.5 + Math.cos(x * 0.09 - z * 0.07) * 3.2;
-        ht[idx] = Math.max(hs[idx] + 8, yn + altoBov - cierre + domoRuido);
+        ht[idx] = Math.max(hs[idx] + 8, yn + altoBov * (1 - 0.42 * wC) - cierre + domoRuido);
       }
       alto[idx] = TH.clamp(f * (0.35 + 0.65 * ru), 0, 1);
       det[idx] = micro;
     }
-    ab.suelo = { x0, z0, x1, z1, st, nx, nz, hs, ht, alto, det };
+    ab.suelo = { x0, z0, x1, z1, st, nx, nz, hs, ht, alto, det, zs };
   }
 
   // ---------------- Espacio profundo vasto ----------------
@@ -137,6 +140,14 @@ TH.Tubo = (function () {
       const rAst = 1.6 + rnd() * 4.4;
       const p = main.pts[i].clone().addScaledVector(main.lat[i], Math.cos(ang) * dist).addScaledVector(main.up[i], Math.sin(ang) * dist);
       ab.asteroides.push({ p, r: rAst, rot: new V(rnd() * 3, rnd() * 3, rnd() * 3), s });
+    }
+    // Zona 2: muro de asteroides (más cerca del camino y más juntos: hay que esquivar)
+    const L4 = tubo.L / TH.Zonas.N, nMuro = Math.round(70 * L4 / 650);
+    for (let k = 0; k < nMuro; k++) {
+      const s = L4 + 20 + rnd() * (L4 - 40), i = Math.min(main.n - 2, Math.round(s / tubo.ds));
+      const ang = rnd() * Math.PI * 2, dist = 6.5 + rnd() * 16;
+      const p = main.pts[i].clone().addScaledVector(main.lat[i], Math.cos(ang) * dist).addScaledVector(main.up[i], Math.sin(ang) * dist);
+      ab.asteroides.push({ p, r: 1.2 + rnd() * 3.2, rot: new V(rnd() * 3, rnd() * 3, rnd() * 3), s });
     }
   }
 
@@ -435,6 +446,101 @@ TH.Tubo = (function () {
     return { cielo, dSol };
   }
 
+  // ---------------------------------------------------------------- ZONAS (2026/12/04)
+  // Punto al costado del camino en el tramo [s0, s1]: lado al azar, a una distancia [d0, d1] del eje
+  function puntoCostado(main, ds, rnd, s0, s1, d0, d1) {
+    const s = s0 + rnd() * (s1 - s0), i = Math.max(0, Math.min(main.n - 1, Math.round(s / ds)));
+    const lado = rnd() < 0.5 ? -1 : 1, d = d0 + rnd() * (d1 - d0);
+    return { p: main.pts[i].clone().addScaledVector(main.lat[i], lado * d), i, s };
+  }
+  // Arco de roca natural: medio toro deformado con ruido, parado sobre el suelo y cruzando el camino
+  function geoArco(R, r, sem) {
+    const g = new THREE.TorusGeometry(R, r, 10, 40, Math.PI), p = g.attributes.position, v = new V();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const n = fbm3(v.x * 0.12 + sem, v.y * 0.12, v.z * 0.12, sem, 4) - 0.5;
+      v.multiplyScalar(1 + n * 0.08); v.z += n * r * 0.9;
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.computeVertexNormals(); return g;
+  }
+
+  // Planeta y caverna: pilares y arcos en la zona 3, cristales gigantes en la zona 4, peñascos en el cañón
+  function decoradoZonasSuelo(tubo, grupo, ab, AB, mu, main, matRocaD, matCris, rnd) {
+    const L4 = tubo.L / TH.Zonas.N, ds = tubo.ds, dummy = new THREE.Object3D(), cav = ab.modo === "caverna";
+    const matArco = new THREE.MeshStandardMaterial({ color: AB.color_roca, roughness: 0.9, metalness: 0.05, bumpMap: texturaTerreno(), bumpScale: 0.6 });
+    const y0 = (x, z) => sueloY(ab, x, z);
+
+    // Zona 2: peñascos sueltos en el fondo del cañón
+    const geoP = rocaGeo(41, { color: AB.color_roca, detalle: 3, crateres: 2 });
+    const nP = Math.round(L4 / 14), imP = new THREE.InstancedMesh(geoP, matRocaD, nP); let kP = 0;
+    for (let k = 0; k < nP; k++) {
+      const q = puntoCostado(main, ds, rnd, L4, 2 * L4, 9, 30), y = y0(q.p.x, q.p.z); if (Math.abs(y) > 5000) continue;
+      const sc = 1.5 + rnd() * 3.5; dummy.position.set(q.p.x, y + sc * 0.2, q.p.z); dummy.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
+      dummy.scale.set(sc, sc * (0.6 + rnd() * 0.5), sc); dummy.updateMatrix(); imP.setMatrixAt(kP++, dummy.matrix);
+    }
+    imP.count = kP; imP.castShadow = imP.receiveShadow = true; grupo.add(imP);
+
+    // Zona 3: bosque de pilares de roca altísimos y arcos naturales que cruzan por encima del camino
+    const geoPil = rocaGeo(51, { color: AB.color_roca, detalle: 3, crateres: 1 });
+    const nPil = Math.round(L4 / 9), imPil = new THREE.InstancedMesh(geoPil, matRocaD, nPil); let kPil = 0;
+    for (let k = 0; k < nPil; k++) {
+      const q = puntoCostado(main, ds, rnd, 2 * L4, 3 * L4, 16, 85), y = y0(q.p.x, q.p.z); if (Math.abs(y) > 5000) continue;
+      const sc = 3 + rnd() * 5, alto = cav ? 5 + rnd() * 6 : 6 + rnd() * 12;
+      dummy.position.set(q.p.x, y + sc * alto * 0.5, q.p.z); dummy.rotation.set((rnd() - 0.5) * 0.15, rnd() * 6.28, (rnd() - 0.5) * 0.15);
+      dummy.scale.set(sc, sc * alto, sc); dummy.updateMatrix(); imPil.setMatrixAt(kPil++, dummy.matrix);
+    }
+    imPil.count = kPil; imPil.castShadow = imPil.receiveShadow = true; grupo.add(imPil);
+    const nArcos = Math.max(3, Math.round(L4 / 110));
+    for (let k = 0; k < nArcos; k++) {
+      const s = 2 * L4 + (k + 0.5) * L4 / nArcos, i = Math.min(main.n - 2, Math.round(s / ds)), c = main.pts[i];
+      const y = y0(c.x, c.z); if (Math.abs(y) > 5000) continue;
+      const R = (cav ? 24 : 30) + rnd() * 8, m = new THREE.Mesh(geoArco(R, 3 + rnd() * 1.6, k + 3), matArco);
+      m.position.set(c.x, y - 2, c.z);
+      m.lookAt(c.x + main.tan[i].x, y - 2, c.z + main.tan[i].z); // el plano del arco queda de frente al camino
+      m.castShadow = m.receiveShadow = true; grupo.add(m);
+    }
+
+    // Zona 4: cristales gigantes que brillan junto al camino
+    const geoC = new THREE.OctahedronGeometry(1, 0), nC = Math.round(L4 / 7), imC = new THREE.InstancedMesh(geoC, matCris, nC); let kC = 0;
+    for (let k = 0; k < nC; k++) {
+      const q = puntoCostado(main, ds, rnd, 3 * L4, 4 * L4 - 40, 12, 70), y = y0(q.p.x, q.p.z); if (Math.abs(y) > 5000) continue;
+      const sc = 1.2 + rnd() * 3, alto = 2.5 + rnd() * 4;
+      dummy.position.set(q.p.x, y + sc * alto * 0.35, q.p.z); dummy.rotation.set((rnd() - 0.5) * 0.6, rnd() * 6.28, (rnd() - 0.5) * 0.6);
+      dummy.scale.set(sc, sc * alto, sc); dummy.updateMatrix(); imC.setMatrixAt(kC++, dummy.matrix);
+    }
+    imC.count = kC; grupo.add(imC);
+  }
+
+  // Espacio, zona 3: cementerio de naves (cascos partidos, anillos rotos, vigas y luces de emergencia que parpadean)
+  function restosDeNaves(tubo, grupo, main, mu) {
+    const L4 = tubo.L / TH.Zonas.N, ds = tubo.ds, rnd = TH.rng((tubo.semilla || 1) * 31 + 3);
+    const metal = new THREE.MeshStandardMaterial({ color: 0x3a4250, roughness: 0.55, metalness: 0.75, flatShading: true });
+    const metalO = new THREE.MeshStandardMaterial({ color: 0x1b2028, roughness: 0.7, metalness: 0.6, flatShading: true });
+    const luz = new THREE.MeshBasicMaterial({ color: 0xff3d3d });
+    const n = Math.round(L4 / 22);
+    for (let k = 0; k < n; k++) {
+      const q = puntoCostado(main, ds, rnd, 2 * L4, 3 * L4, 16, 70), g = new THREE.Group();
+      const tipo = (rnd() * 3) | 0, esc = 2 + rnd() * 5;
+      if (tipo === 0) {        // casco partido: cilindro abierto con costillas
+        const c = new THREE.Mesh(new THREE.CylinderGeometry(1, 1.15, 4, 10, 1, true, 0, Math.PI * (1.1 + rnd() * 0.6)), metal);
+        c.material.side = THREE.DoubleSide; g.add(c);
+        for (let j = -1; j <= 1; j++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.08, 4, 12, Math.PI * 1.3), metalO); r.rotation.x = Math.PI / 2; r.position.y = j * 1.4; g.add(r); }
+      } else if (tipo === 1) { // anillo de estación roto
+        g.add(new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.35, 6, 20, Math.PI * (0.9 + rnd() * 0.8)), metal));
+        for (let j = 0; j < 4; j++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 0.2), metalO); b.rotation.z = j * 0.8; b.position.set(Math.cos(j * 0.8) * 1.1, Math.sin(j * 0.8) * 1.1, 0); g.add(b); }
+      } else {                 // vigas y placas sueltas
+        for (let j = 0; j < 4; j++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.25 + rnd() * 1.6, 0.2 + rnd() * 0.3, 1 + rnd() * 3), j % 2 ? metal : metalO); b.position.set((rnd() - 0.5) * 2, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2); b.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); g.add(b); }
+      }
+      const lz = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 4), luz); lz.position.set(0.9, 0.5, 0); g.add(lz);
+      const brillo = TH.glow("#ff3d3d", 1.1); brillo.material.opacity = 0.7; lz.add(brillo);
+      const fase = rnd() * 6.28; lz.onBeforeRender = () => { lz.visible = Math.sin(performance.now() / 260 + fase) > -0.2; };
+      g.position.copy(q.p).addScaledVector(main.up[q.i], (rnd() - 0.5) * 30);
+      g.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6); g.scale.setScalar(esc);
+      grupo.add(g);
+    }
+  }
+
   // ---------------------------------------------------------------- DETALLE DE MUNDOS (2026/11/29)
   // Rocas y asteroides con forma orgánica: esfera subdividida, deformada con ruido fractal, cráteres con borde y
   // color por vértice (grietas oscuras, crestas claras). Superficie suave (no facetada) y varias variantes.
@@ -527,12 +633,17 @@ TH.Tubo = (function () {
       const armarSuperficie = (arrY, invertir) => {
         const pos = new Float32Array(nV * 3), col = new Float32Array(nV * 3), uv = new Float32Array(nV * 2), idx = [];
         const cB = new THREE.Color(AB.color_suelo), cM = new THREE.Color(AB.color_suelo_medio || AB.color_suelo), cA = new THREE.Color(AB.color_suelo_alto), cc = new THREE.Color();
+        const cRocaZ = new THREE.Color(AB.color_roca), cCrisZ = new THREE.Color(AB.color_cristal), cGuiaZ = new THREE.Color(mu.color_guia);
         for (let iz = 0; iz < S.nz; iz++) for (let ix = 0; ix < S.nx; ix++) {
           const k = iz * S.nx + ix, x = S.x0 + ix * S.st, z = S.z0 + iz * S.st;
           pos[k * 3] = x; pos[k * 3 + 1] = arrY[k]; pos[k * 3 + 2] = z;
           const alt = S.alto[k];
           if (alt < 0.45) cc.copy(cB).lerp(cM, alt / 0.45); else cc.copy(cM).lerp(cA, (alt - 0.45) / 0.55);
           cc.offsetHSL(0, 0, (S.det[k] - 0.5) * 0.08);
+          if (S.zs) {   // tinte por zona: roca oscura en el cañón, reflejos de cristal en la zona 3, brasas al final
+            const sz = S.zs[k];
+            cc.lerp(cRocaZ, 0.35 * TH.Zonas.peso(sz, tubo.L, 1, 90)).lerp(cCrisZ, 0.16 * TH.Zonas.peso(sz, tubo.L, 2, 90)).lerp(cGuiaZ, 0.12 * TH.Zonas.peso(sz, tubo.L, 3, 90));
+          }
           col[k * 3] = cc.r; col[k * 3 + 1] = cc.g; col[k * 3 + 2] = cc.b;
           uv[k * 2] = x / 38; uv[k * 2 + 1] = z / 38;
           if (ix < S.nx - 1 && iz < S.nz - 1) {
@@ -593,6 +704,8 @@ TH.Tubo = (function () {
       for (let v = 0; v < 4; v++) poblar(Math.round(nRocas / 4), rocaGeo(v + 1, { color: AB.color_roca, detalle: 3, crateres: 3 }), matRocaD, 0.5, 1.3, 1.0, 5.0, false);
       poblar(Math.round((T.cristales_cantidad || 0) * fL), new THREE.OctahedronGeometry(1, 0), matCris, 1.8, 4.2, 0.8, 2.8, false);
 
+      decoradoZonasSuelo(tubo, grupo, ab, AB, mu, main, matRocaD, matCris, rnD);
+
       if (ab.modo === "caverna") {
         // Estalactitas gigantes colgando de la bóveda subterránea y cristales bioluminiscentes en el techo
         poblar(Math.round((T.estalactitas_cantidad || 220) * fL), new THREE.ConeGeometry(0.85, 2.4, 6), matRoca, 2.2, 5.8, 1.4, 3.6, true);
@@ -605,8 +718,11 @@ TH.Tubo = (function () {
       for (let v = 0; v < 6; v++) variantes.push(rocaGeo(v + 11, { color: AB.color_roca || "#4a5160", detalle: 4, crateres: 6 + v }));
       const geoAst = variantes[0];
 
+      // Zona 4: hielo profundo (asteroides claros que brillan un poco con el color del cristal del mundo)
+      const matHielo = new THREE.MeshStandardMaterial({ color: 0xcfe9ff, vertexColors: true, roughness: 0.35, metalness: 0.2, emissive: AB.color_cristal || "#7ad9ff", emissiveIntensity: 0.18, bumpMap: texturaTerreno(), bumpScale: 0.2 });
       ab.asteroides.forEach((a, ia) => {
-        const m = new THREE.Mesh(variantes[ia % variantes.length], matAst); m.castShadow = m.receiveShadow = false;
+        const hielo = TH.Zonas.peso(a.s, tubo.L, 3, 40) > 0.5;
+        const m = new THREE.Mesh(variantes[ia % variantes.length], hielo ? matHielo : matAst); m.castShadow = m.receiveShadow = false;
         m.position.copy(a.p); m.rotation.set(a.rot.x, a.rot.y, a.rot.z); m.scale.setScalar(a.r);
         grupo.add(m);
       });
@@ -622,6 +738,7 @@ TH.Tubo = (function () {
         dummy.updateMatrix(); imF.setMatrixAt(k, dummy.matrix);
       }
       grupo.add(imF);
+      restosDeNaves(tubo, grupo, main, mu);
     }
 
     // Balizas de vector de navegación discretas (4 esquinas finas en lugar de aros redondos gigantes) + Portal Hiperespacial final
