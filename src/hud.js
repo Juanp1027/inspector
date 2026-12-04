@@ -227,12 +227,19 @@ TH.HUD = (function () {
     }
     if (d.mira && d.mira.ok) {
       const mx = d.mira.x, my = d.mira.y, colM = d.apuntandoLT || d.mira.enganchado ? HC.gold : HC.amber;
-      if (d.mira.enganchado) { c.save(); c.translate(mx, my); c.rotate(d.t * 3); rombo(c, 0, 0, 17 * esc, alfa(HC.gold, 0.7), 1.6); c.restore(); }
-      c.save(); c.globalAlpha = d.apuntandoLT || d.mira.enganchado ? 0.85 : 0.6;
-      trazarContraste(c, colM, 1.5, () => {
-        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([sx, sy]) => { c.moveTo(mx + sx * 5 * esc, my + sy * 5 * esc); c.lineTo(mx + sx * 12 * esc, my + sy * 12 * esc); });
-      });
-      c.fillStyle = colM; c.fillRect(mx - 1.5, my - 1.5, 3, 3);
+      // Con blanco fijado la cruz se cambia por un círculo fino (la cruz encima del rombo del blanco se veía saturada)
+      c.save();
+      if (d.mira.enganchado) {
+        c.globalAlpha = 0.75;
+        trazarContraste(c, HC.gold, 1.3, () => { c.arc(mx, my, 9 * esc, 0, Math.PI * 2); });
+        c.fillStyle = HC.gold; c.fillRect(mx - 1.2, my - 1.2, 2.4, 2.4);
+      } else {
+        c.globalAlpha = d.apuntandoLT ? 0.85 : 0.6;
+        trazarContraste(c, colM, 1.5, () => {
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([sx, sy]) => { c.moveTo(mx + sx * 5 * esc, my + sy * 5 * esc); c.lineTo(mx + sx * 12 * esc, my + sy * 12 * esc); });
+        });
+        c.fillStyle = colM; c.fillRect(mx - 1.5, my - 1.5, 3, 3);
+      }
       c.restore();
       if (d.hitT > 0) {
         const hr = 11 * esc;

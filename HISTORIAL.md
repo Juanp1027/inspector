@@ -7,6 +7,8 @@
   apuntar se vuelve dorada; con blanco enganchado, rombo girando; al acertar, marca blanca en X.
 - Luego, a pedido de Juan Pablo («muy visible»), más sutil: «W» un tercio más pequeña al 50 % de opacidad y cruz más
   corta y fina al 60 % (85 % al apuntar).
+- Con blanco fijado ya no hay cruz (se veía saturada sobre el rombo del blanco): queda un círculo fino dorado con punto
+  central. Sin blanco fijado, la cruz sigue igual.
 
 ## 2026/12/04 (6): sectores 2,5 veces más largos (Claude Code)
 
