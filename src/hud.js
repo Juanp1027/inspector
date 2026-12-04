@@ -212,24 +212,24 @@ TH.HUD = (function () {
       });
     }
 
-    // 7. Doble Retícula Táctica 3D
-    if (d.miraCerca && d.miraCerca.ok) {
-      const mc = d.miraCerca;
-      trazarContraste(c, "rgba(0,245,212,.48)", 1.5, () => {
-        const s1 = 15 * esc;
-        c.moveTo(mc.x - s1, mc.y - s1 * 0.65); c.lineTo(mc.x - s1, mc.y + s1 * 0.65);
-        c.moveTo(mc.x + s1, mc.y - s1 * 0.65); c.lineTo(mc.x + s1, mc.y + s1 * 0.65);
+    // 7. Mira como en el simulador de SIATA: «W» verde de la nave (hacia dónde va) y cruz ámbar del arma
+    //    (hacia dónde dispara). Al apuntar, la cruz se vuelve dorada; con blanco enganchado aparece un rombo girando.
+    {
+      const mc = d.miraCerca && d.miraCerca.ok ? d.miraCerca : { x: W / 2, y: H / 2 };
+      trazarContraste(c, "#8cffc1", 2.4, () => {
+        const x = mc.x, y = mc.y;
+        c.moveTo(x - 44 * esc, y); c.lineTo(x - 18 * esc, y); c.lineTo(x - 9 * esc, y + 8 * esc); c.lineTo(x, y);
+        c.lineTo(x + 9 * esc, y + 8 * esc); c.lineTo(x + 18 * esc, y); c.lineTo(x + 44 * esc, y);
       });
     }
     if (d.mira && d.mira.ok) {
-      const mx = d.mira.x, my = d.mira.y, colM = d.apuntandoLT ? HC.amber : (d.mira.enganchado ? HC.gold : HC.cyan);
-      const R = (d.apuntandoLT ? 17 : (d.mira.enganchado ? 19 : 15)) * esc, L = 6.5 * esc;
-      trazarContraste(c, colM, 2.1, () => {
-        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => {
-          c.moveTo(mx + sx * R, my + sy * (R - L)); c.lineTo(mx + sx * R, my + sy * R); c.lineTo(mx + sx * (R - L), my + sy * R);
-        });
+      const mx = d.mira.x, my = d.mira.y, colM = d.apuntandoLT || d.mira.enganchado ? HC.gold : HC.amber;
+      if (d.mira.enganchado) { c.save(); c.translate(mx, my); c.rotate(d.t * 3); rombo(c, 0, 0, 22 * esc, HC.gold, 2.2); c.restore(); }
+      trazarContraste(c, colM, 2.5, () => {
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([sx, sy]) => { c.moveTo(mx + sx * 7 * esc, my + sy * 7 * esc); c.lineTo(mx + sx * 17 * esc, my + sy * 17 * esc); });
       });
-      c.fillStyle = colM; c.fillRect(mx - 2, my - 2, 4, 4);
+      c.fillStyle = "rgba(0,0,0,.85)"; c.fillRect(mx - 3.5, my - 3.5, 7, 7);
+      c.fillStyle = colM; c.fillRect(mx - 2.5, my - 2.5, 5, 5);
       if (d.hitT > 0) {
         const hr = 11 * esc;
         trazarContraste(c, "#ffffff", 2.4, () => {

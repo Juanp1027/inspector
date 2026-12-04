@@ -1,5 +1,11 @@
 # Historial: Inspector (antes «Tubo Hallazgos»)
 
+## 2026/12/04 (7): mira como en el simulador de SIATA (Claude Code)
+
+- A Juan Pablo no le gustaban las dos rayas verticales. Vuelve la mira del simulador de SIATA (`src/hud.js`, sección
+  7): «W» verde de la nave (puntero de navegación) y cruz ámbar de cuatro trazos con punto central (arma). Al
+  apuntar se vuelve dorada; con blanco enganchado, rombo girando; al acertar, marca blanca en X.
+
 ## 2026/12/04 (6): sectores 2,5 veces más largos (Claude Code)
 
 - Juan Pablo: «están demasiado cortos los mundos». `largo_total_m` pasa de 1040 a 2600 m (`config/tubo.js`); cada
