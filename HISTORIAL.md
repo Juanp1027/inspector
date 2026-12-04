@@ -1,5 +1,14 @@
 # Historial: Inspector (antes «Tubo Hallazgos»)
 
+## 2026/12/04 (5): los mundos cambiaban solos (Claude Code)
+
+- Causa: la radio FrSky Taranis de Juan Pablo conectada al PC. El navegador la ve como mando y su eje 0 reposa en −1
+  (acelerador abajo), así que el juego leía «stick a la izquierda» y pasaba de mundo sin parar (también empujaba la
+  nave en vuelo).
+- Arreglo (`src/entrada.js`): se ignoran radios de aeromodelismo por nombre (FrSky, RadioMaster, Jumper, EdgeTX…) y
+  cualquier dispositivo no estándar con un eje quieto en un extremo hasta que se mueva. Se prefiere el mando estándar.
+- El panel de prueba volvió a español (había quedado en inglés por las pruebas).
+
 ## 2026/12/04 (4): fases 2 a 4 para vender: progreso, tutorial, paquete, escritorio y kit de tienda (Claude Code)
 
 - **Juego**: dificultad (fácil/normal/difícil: daño recibido, ritmo de disparo enemigo y puntos), progreso con

@@ -28,10 +28,27 @@ TH.Entrada = (function () {
   addEventListener("mouseup", e => { raton.b[e.button] = false; });
   addEventListener("contextmenu", e => { if (document.pointerLockElement) e.preventDefault(); });
 
+  // Radios de dron/aeromodelismo (FrSky, RadioMaster, Jumper…): el navegador las ve como «mando», pero su acelerador
+  // reposa en un extremo y el juego creía que el stick estaba empujado (cambiaba de mundo solo). Se ignoran.
+  const NO_MANDO = /frsky|taranis|radiomaster|jumper|edgetx|opentx|betaflight|tx16|tx12|zorro|boxer|t-?lite|flysky|spektrum|rc/i;
+  // Además, un dispositivo no estándar con un eje quieto en un extremo desde que se conectó no se usa hasta que
+  // ese eje se mueva (evita que cualquier joystick raro mueva los menús por su cuenta).
+  const reposo = {};
+  function confiable(p) {
+    if (NO_MANDO.test(p.id || "")) return false;
+    if (p.mapping === "standard") return true;
+    const r = reposo[p.index] || (reposo[p.index] = { ax: p.axes.slice(), ok: false });
+    if (!r.ok) {
+      const extremo = r.ax.some(v => Math.abs(v) > 0.9);
+      const movido = p.axes.some((v, i) => Math.abs(v - r.ax[i]) > 0.3) || p.buttons.some(b => b.pressed);
+      r.ok = !extremo || movido;
+    }
+    return r.ok;
+  }
   function pad() {
     try {
-      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-      for (const p of pads) if (p && p.connected && p.axes.length >= 2) return p;
+      const pads = [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(p => p && p.connected && p.axes.length >= 2 && confiable(p));
+      return pads.find(p => p.mapping === "standard") || pads[0] || null;
     } catch (e) { }
     return null;
   }
