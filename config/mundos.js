@@ -2,6 +2,8 @@
 // Cada mundo tiene su propia atmósfera musical sobre la base electrónica de bajos profundos.
 CONFIG.mundos = {
   marte: {
+    // Física real del lugar: gravedad, aire (sin aire = vacío: propulsores en vez de hélices, sin ala ni viento)
+    entorno: { gravedad_m_s2: 3.71, densidad_aire_kg_m3: 0.020, atmosfera: "CO₂ muy tenue", viento: true },
     nivel: 1, nombre: "Marte", subtitulo: "Valles Marineris · Planeta Rojo", dificultad: 1,
     musica: "marte_base", musica_nombre: "Groove base",
     descripcion: "Valles inmensos de óxido rojo, cráteres abiertos y arcos naturales bajo Fobos y Deimos.",
@@ -21,6 +23,8 @@ CONFIG.mundos = {
     }
   },
   cinturon_asteroides: {
+    // Física real del lugar: gravedad, aire (sin aire = vacío: propulsores en vez de hélices, sin ala ni viento)
+    entorno: { gravedad_m_s2: 0, densidad_aire_kg_m3: 0, atmosfera: null, viento: false },
     nivel: 2, nombre: "Cinturón Estelar", subtitulo: "Espacio Profundo · Sector Imperial", dificultad: 1,
     musica: "estrellas_epico", musica_nombre: " Atmósfera Épica Oscura · Metales Espaciales + Sub-Bass",
     descripcion: "Campo abierto de asteroides colosales en gravedad cero frente a un gigante anillado.",
@@ -39,6 +43,8 @@ CONFIG.mundos = {
     }
   },
   cavernas_abisales: {
+    // Física real del lugar: gravedad, aire (sin aire = vacío: propulsores en vez de hélices, sin ala ni viento)
+    entorno: { gravedad_m_s2: 9.81, densidad_aire_kg_m3: 1.2, atmosfera: "aire", viento: true },
     nivel: 3, nombre: "Cavernas Abisales", subtitulo: "Centro de la Tierra · Bóveda Subterránea", dificultad: 2,
     musica: "caverna_profunda", musica_nombre: "Techno oscuro con rebote",
     descripcion: "Inmensas cavernas subterráneas bajo una bóveda colosal de estalactitas y vetas bioluminiscentes.",
@@ -57,6 +63,8 @@ CONFIG.mundos = {
     }
   },
   europa: {
+    // Física real del lugar: gravedad, aire (sin aire = vacío: propulsores en vez de hélices, sin ala ni viento)
+    entorno: { gravedad_m_s2: 1.315, densidad_aire_kg_m3: 0, atmosfera: null, viento: false },
     nivel: 4, nombre: "Europa", subtitulo: "Luna de Hielo · Órbita de Júpiter", dificultad: 2,
     musica: "europa_cristal", musica_nombre: "Neo-Trance Cristalino + Sub-Bass",
     descripcion: "Cuencas abiertas de hielo azul y agujas congeladas con el gigante Júpiter en el horizonte.",
@@ -75,6 +83,8 @@ CONFIG.mundos = {
     }
   },
   titan: {
+    // Física real del lugar: gravedad, aire (sin aire = vacío: propulsores en vez de hélices, sin ala ni viento)
+    entorno: { gravedad_m_s2: 1.352, densidad_aire_kg_m3: 5.4, atmosfera: "N₂ denso", viento: true },
     nivel: 5, nombre: "Titán", subtitulo: "Luna de Saturno · Bruma Dorada", dificultad: 2,
     musica: "titan_minimal", musica_nombre: "Groove mínimo oscuro",
     descripcion: "Cordilleras oscuras sobre valles de metano bajo los enormes anillos dorados de Saturno.",
@@ -93,6 +103,8 @@ CONFIG.mundos = {
     }
   },
   io_volcanico: {
+    // Física real del lugar: gravedad, aire (sin aire = vacío: propulsores en vez de hélices, sin ala ni viento)
+    entorno: { gravedad_m_s2: 1.796, densidad_aire_kg_m3: 0, atmosfera: null, viento: false },
     nivel: 6, nombre: "Ío Volcánico", subtitulo: "Caldera de Magma · Planeta Ígneo", dificultad: 3,
     musica: "io_acido", musica_nombre: "Acid Dark Bass + Percusión Industrial",
     descripcion: "Campos abiertos de obsidiana negra y fisuras incandescentes defendidos por acorazados.",
@@ -111,6 +123,8 @@ CONFIG.mundos = {
     }
   },
   singularidad: {
+    // Física real del lugar: gravedad, aire (sin aire = vacío: propulsores en vez de hélices, sin ala ni viento)
+    entorno: { gravedad_m_s2: 0, densidad_aire_kg_m3: 0, atmosfera: null, viento: false },
     nivel: 7, nombre: "Singularidad", subtitulo: "Horizonte de Sucesos · Sector Final", dificultad: 3,
     musica: "singularidad_final", musica_nombre: "Clímax Neo-Trance Épico + Sub-Bass",
     descripcion: "Combate abierto en el espacio profundo frente al disco de acreción de un agujero negro.",

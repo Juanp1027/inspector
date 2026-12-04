@@ -160,6 +160,9 @@
     if (tubo && tubo.grupo) TH.liberar(tubo.grupo);
     if (H) TH.liberar(H.grupo);
     const mu = C.mundos[sel.mundo];
+    // Física del lugar: gravedad y aire reales (sin aire = vacío)
+    const EN = mu.entorno || {};
+    TH.Entorno = Object.assign({}, EN, { vacio: !(EN.densidad_aire_kg_m3 > 0.001) && EN.densidad_aire_kg_m3 !== undefined });
     const sem = semilla || mu.semilla_base || C.tubo.semilla;
     sel.semilla = sem;
     TH.Sonido.setTema(mu.musica || "marte_base");
@@ -250,14 +253,23 @@
   const estrellasNave = k => (C.progreso && C.progreso.estrellas_nave && C.progreso.estrellas_nave[k]) || 0;
   const naveAbierta = k => TODO_ABIERTO || estrellasTotales() >= estrellasNave(k);
 
+  // Resumen del entorno físico: gravedad en g y si hay aire (hélices) o vacío (propulsores)
+  function textoEntorno(en) {
+    const E = TH.Entorno || {}, g = (E.gravedad_m_s2 !== undefined ? E.gravedad_m_s2 : 9.81) / 9.80665;
+    const gTxt = g < 0.005 ? (en ? "ZERO G" : "GRAVEDAD CERO") : `${g.toFixed(2).replace(".", en ? "." : ",")} G`;
+    if (E.vacio) return en ? `VACUUM · ${gTxt} · ION THRUSTERS` : `VACÍO · ${gTxt} · PROPULSORES IÓNICOS`;
+    return en ? `ATMOSPHERE · ${gTxt} · ROTORS` : `ATMÓSFERA · ${gTxt} · ROTORES`;
+  }
   // Primeras partidas: consejos cortos en pantalla según el control que uses
   function consejos() {
-    if (leerLS("th_tutorial", "0") === "1" || !J) return;
+    if (!J) return;
+    if (!J.avisoEntorno && J.tiempo >= 2.4) { J.avisoEntorno = true; flash(textoEntorno(TH.Idioma.actual() === "en"), "#8cffc1", 3.2); }
+    if (leerLS("th_tutorial", "0") === "1") return;
     const et = TH.Entrada.etiquetas(), en = TH.Idioma.actual() === "en", f = et.familia;
     const mover = f === "teclado" ? "W A S D" : f === "tactil" ? (en ? "LEFT HALF" : "MITAD IZQUIERDA") : (en ? "LEFT STICK" : "STICK IZQUIERDO");
     const L = [
-      [1.5, en ? `MOVE: ${mover}` : `MUÉVETE: ${mover}`],
-      [6, en ? `HOLD [${et.apuntar[0]}] TO LOCK ON` : `MANTÉN [${et.apuntar[0]}] PARA FIJAR BLANCO`],
+      [5.8, en ? `MOVE: ${mover}` : `MUÉVETE: ${mover}`],
+      [9.6, en ? `HOLD [${et.apuntar[0]}] TO LOCK ON` : `MANTÉN [${et.apuntar[0]}] PARA FIJAR BLANCO`],
       [11, en ? `[${et.disparar[0]}] FIRE` : `[${et.disparar[0]}] DISPARA`],
       [17, en ? "FLY THROUGH CYAN PORTALS: ENERGY + SHIELD" : "CRUZA LOS PORTALES CIAN: ENERGÍA Y ESCUDO"],
       [24, en ? `[${et.escudo[0]}] SHIELD · [${et.sobre[0]}] ATTACK ×2 · [${et.hiper[0]}] HYPER` : `[${et.escudo[0]}] ESCUDO · [${et.sobre[0]}] ATAQUE ×2 · [${et.hiper[0]}] HIPER`]

@@ -1,5 +1,22 @@
 # Historial: Inspector (antes «Tubo Hallazgos»)
 
+## 2026/12/04 (9): física según el lugar: hélices solo donde hay aire (Claude Code)
+
+- Observación de un ingeniero aeroespacial (compañero de Juan Pablo): las hélices no tienen sentido en el espacio.
+- Cada mundo tiene `entorno` real en `config/mundos.js` (gravedad y densidad del aire):
+  Marte 3,71 m/s² y CO₂ muy tenue; Cavernas 9,81 y aire; Titán 1,352 y N₂ denso (5,4 kg/m³); Europa 1,315, Ío
+  1,796, Cinturón 0 y Singularidad 0, sin aire.
+- Sin aire (`TH.Entorno.vacio`): los ductos ocultan las aspas y muestran un propulsor iónico (rejilla de anillos,
+  núcleo de plasma y garganta que brillan con el empuje). Física (`pasoVacio` en `src/nave.js`): el empuje va directo
+  en la dirección pedida (RCS), la nave no necesita inclinarse, no hay sustentación del ala, ni viento, ni rebufo
+  contra las paredes.
+- Con aire: hélices; gravedad local para el peso; los ductos vectorean el empuje para que la nave sea igual de ágil
+  con poca gravedad; en Titán un poco más de resistencia por el aire denso.
+- En todos: el tope de velocidad lo pone el computador de vuelo (retrocohetes); consumo calculado con la gravedad
+  terrestre (con poca gravedad la batería dura más).
+- Al empezar cada sector: «VACÍO · 0,13 G · PROPULSORES IÓNICOS» o «ATMÓSFERA · 0,38 G · ROTORES».
+- Prueba: flotando 3 s y avanzando 3 s en cada mundo, sin errores; velocidad ~21 m/s (Titán ~16).
+
 ## 2026/12/04 (8): cada mundo cambia al avanzar: 4 zonas (Claude Code)
 
 - Juan Pablo: que los mundos no sean iguales todo el camino; que al avanzar cambie todo, también los enemigos.

@@ -392,7 +392,19 @@ TH.NaveModelo = (function () {
       crearLlama(piv, rI * 0.95, -h * 0.5, o.apagaEnAla);
       const gl = TH.glow(m.color_estela, rI * 4); gl.position.y = -h * 0.5 - rI * 0.6; gl.userData.apaga = !!o.apagaEnAla; piv.add(gl); motores.push(gl);
       const salida = new THREE.Object3D(); salida.position.y = -h * 0.5 - 0.02; piv.add(salida);
-      ductos.push({ piv, rotor, disco, salida, inclina: !fija, apagaEnAla: !!o.apagaEnAla, op: [0.2, 0.78] });
+      // Propulsor iónico para el vacío: rejilla de aceleración (anillos), núcleo de plasma y garganta.
+      const ionico = new THREE.Group(); ionico.position.y = h * 0.1; ionico.visible = false; piv.add(ionico);
+      const mPl = new THREE.MeshBasicMaterial({ color: m.color_estela, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const mPl2 = mPl.clone();
+      const nucleo = new THREE.Mesh(new THREE.CircleGeometry(rI * 0.55, 32), mPl); nucleo.rotation.x = Math.PI / 2; ionico.add(nucleo);
+      [0.92, 0.7, 0.48].forEach((f, j) => {
+        const an = new THREE.Mesh(new THREE.TorusGeometry(rI * f, rI * 0.035, 6, 40), j === 0 ? titanio : oscuro);
+        an.rotation.x = Math.PI / 2; an.position.y = -j * h * 0.06; ionico.add(an);
+      });
+      for (let k = 0; k < 6; k++) { const ra = new THREE.Mesh(new THREE.BoxGeometry(rI * 1.8, h * 0.03, rI * 0.04), oscuro); ra.rotation.y = k * Math.PI / 6; ionico.add(ra); }
+      const garganta = new THREE.Mesh(new THREE.CylinderGeometry(rI * 0.5, rI * 0.8, h * 0.5, 28, 1, true), mPl2); garganta.position.y = -h * 0.3; ionico.add(garganta);
+      ionico.userData.mat = [mPl, mPl2];
+      ductos.push({ piv, rotor, disco, salida, ionico, inclina: !fija, apagaEnAla: !!o.apagaEnAla, op: [0.2, 0.78] });
       return { soporte, piv };
     };
 

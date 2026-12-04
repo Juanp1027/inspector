@@ -56,13 +56,28 @@ TH.Nave = (function () {
   const _f = new V(), _r = new V(), _fh = new V(), _rh = new V(), _fb = new V(), _a = new V(), _T = new V(), _dT = new V(), _Tr = new V(), _dR = new V();
   const _F = new V(), _air = new V(), _rel = new V(), _qq = new THREE.Quaternion(), _qi = new THREE.Quaternion();
 
+  // Entorno del mundo actual (lo fija juego.js al armar el sector). Por defecto, la Tierra.
+  // - G: gravedad local (el peso). GREF: la de la Tierra, con la que se definieron empuje máximo y consumo.
+  // - En el vacío no hay hélices ni ala: los propulsores empujan en cualquier dirección sin inclinar la nave,
+  //   no hay sustentación, viento ni rebufo contra las paredes.
+  // - El tope de velocidad lo pone el computador de vuelo (retrocohetes), igual en todos los mundos.
+  const GREF = 9.80665;
+  function entorno() {
+    const e = TH.Entorno || {};
+    return { G: e.gravedad_m_s2 !== undefined ? e.gravedad_m_s2 : GREF, rho: e.densidad_aire_kg_m3 !== undefined ? e.densidad_aire_kg_m3 : 1.2,
+             vacio: !!e.vacio, viento: e.viento !== false };
+  }
+  const _v0 = new V(), _Ta = new V();
+
   function paso(s, cn, m, h, tubo) {
-    const F0 = CONFIG.fisicas, G = F0.gravedad_m_s2, M = cn.masa_kg, Pp = F0.pared, A = cn.aceleracion_mando_m_s2, AL = cn.ala, rho = F0.densidad_aire_kg_m3;
+    const EN = entorno(), F0 = CONFIG.fisicas, G = EN.G, M = cn.masa_kg, Pp = F0.pared, A = cn.aceleracion_mando_m_s2, AL = EN.vacio ? null : cn.ala;
+    const rho = EN.rho, rhoLim = F0.densidad_aire_kg_m3; // rhoLim: limitador de velocidad del computador de vuelo
     s.mandoX = m.mx || 0; s.mandoY = m.my || 0;
     TH.dir(s.headYaw, 0, _fh); TH.derecha(s.headYaw, _rh);
     const vf = Math.max(0, s.v.dot(TH.dir(s.headYaw, s.aimPitch, _fb)));
-    const w = AL ? TH.sstep(AL.velocidad_transicion_m_s, AL.velocidad_ala_plena_m_s, vf) : 0; s.w = w;
-    if (AL) s.aimYaw -= m.mx * w * AL.alabeo_gira_grados_s * D * h;
+    const ALc = cn.ala; // geometría de crucero (también vale en el vacío para girar)
+    const w = ALc ? TH.sstep(ALc.velocidad_transicion_m_s, ALc.velocidad_ala_plena_m_s, vf) : 0; s.w = w;
+    if (ALc) s.aimYaw -= m.mx * w * ALc.alabeo_gira_grados_s * D * h;
     const fwd = TH.dir(s.aimYaw, s.aimPitch, _f), rt = TH.derecha(s.aimYaw, _r);
     _a.set(0, 0, 0).addScaledVector(fwd, m.my * A.adelante).addScaledVector(rt, m.mx * A.lateral * (1 - 0.5 * w)); _a.y += m.vert * A.vertical;
     const mag = Math.min(1, Math.max(Math.abs(m.mx), Math.abs(m.my), Math.abs(m.vert)));
@@ -70,11 +85,14 @@ TH.Nave = (function () {
     _T.copy(_a).multiplyScalar(M); _T.y += M * G;
     _T.addScaledVector(_rh, -s.yawRate * vf * M * w);
     _T.y = Math.max(_T.y, 0.25 * M * G);
+    if (EN.vacio) return pasoVacio(s, cn, m, h, tubo, EN, M, G, w, vf);
     const incl = AL ? TH.lerp(cn.inclinacion_max_grados, AL.inclinacion_max_crucero_grados, w) : cn.inclinacion_max_grados;
-    const hmax = _T.y * Math.tan(incl * D), hl = Math.hypot(_T.x, _T.z);
+    const hmax = M * GREF * Math.tan(incl * D), hl = Math.hypot(_T.x, _T.z); // los ductos vectorean el empuje: igual de ágil con poca gravedad
     if (hl > hmax) { _T.x *= hmax / hl; _T.z *= hmax / hl; }
-    _dT.copy(_fh).multiplyScalar(-w * _T.dot(_fh)).add(_T).normalize();
-    const q = s.q, rc = cn.radio_choque_m, prox = TH.clamp(1 - (q.clear - rc) / Pp.distancia_efecto_m, 0, 1);
+    // actitud como si hubiera gravedad terrestre (con poca gravedad la nave no se acuesta: vectorea los ductos)
+    _Ta.copy(_T); _Ta.y += M * (GREF - G);
+    _dT.copy(_fh).multiplyScalar(-w * _Ta.dot(_fh)).add(_Ta).normalize();
+    const q = s.q, rc = cn.radio_choque_m, prox = rho > 0.05 ? TH.clamp(1 - (q.clear - rc) / Pp.distancia_efecto_m, 0, 1) : 0;
     if (prox > 0) { _dT.x += (Math.random() - 0.5) * Pp.turbulencia_rad * prox; _dT.z += (Math.random() - 0.5) * Pp.turbulencia_rad * prox; _dT.normalize(); }
     const ang = Math.acos(TH.clamp(s.up.dot(_dT), -1, 1));
     if (ang > 1e-5) {
@@ -84,23 +102,29 @@ TH.Nave = (function () {
     const qd = 0.5 * rho * vf * vf, Ldisp = AL ? Math.min(qd * AL.superficie_m2 * AL.cl_max, AL.sustentacion_max_g * M * G) : 0;
     s.L = TH.clamp(_T.dot(s.up), 0, Ldisp);
     _Tr.copy(_T).addScaledVector(s.up, -s.L);
-    const Tmax = cn.empuje_peso * M * G; let Tm = Math.min(_Tr.length(), Tmax);
+    const Tmax = cn.empuje_peso * M * GREF; let Tm = Math.min(_Tr.length(), Tmax);
     if (!(s.E > 0)) Tm = 0;
-    _dR.copy(_Tr).normalize(); _dR.lerp(s.up, 1 - w).normalize();
+    _dR.copy(_Tr).normalize(); _dR.lerp(s.up, (1 - w) * TH.clamp(G / GREF, 0, 1)).normalize();
     s.T += (Tm - s.T) * Math.min(1, h / cn.tau_motor_s);
     _F.copy(_dR).multiplyScalar(s.T).addScaledVector(s.up, s.L); _F.y -= M * G;
     s.gustT -= h; if (s.gustT <= 0) { const R_ = F0.rafagas; s.gustT = R_.periodo_min_s + Math.random() * (R_.periodo_max_s - R_.periodo_min_s); s.gustTgt = Math.random() * 2 - 1; }
     s.gust += (s.gustTgt - s.gust) * Math.min(1, h / F0.rafagas.suavizado_s);
-    _air.copy(q.tan).multiplyScalar(-F0.viento_tubo_m_s * (1 + F0.rafagas.factor * s.gust));
+    _air.copy(q.tan).multiplyScalar(EN.viento ? -F0.viento_tubo_m_s * (1 + F0.rafagas.factor * s.gust) : 0);
     _rel.subVectors(s.v, _air); const sp = _rel.length();
-    _F.addScaledVector(_rel, -0.5 * rho * cn.cd_a_m2 * sp - cn.arrastre_lineal_N_s_m);
+    // resistencia: el limitador del computador en todas partes, más algo de arrastre extra si el aire es más denso que en la Tierra (Titán)
+    _F.addScaledVector(_rel, -0.5 * (rhoLim + 0.3 * Math.max(0, rho - rhoLim)) * cn.cd_a_m2 * sp - cn.arrastre_lineal_N_s_m);
     if (AL && qd > 1 && sp > 0.1) _F.addScaledVector(_rel, -(s.L * s.L) / (qd * AL.superficie_m2 * Math.PI * AL.alargamiento) / sp);
     if (AL) _F.addScaledVector(_rh, -s.v.dot(_rh) * AL.amortiguacion_lateral_1_s * M * w);
     if (prox > 0) _F.addScaledVector(q.nOut, Pp.succion_factor * (s.T + s.L) * prox * prox);
     s.v.addScaledVector(_F, h / M); s.p.addScaledVector(s.v, h);
-    s.P = s.E > 0 ? s.Ph * Math.pow(s.T / (M * G), 1.5) + cn.potencia_auxiliar_W : 0;
+    s.P = s.E > 0 ? s.Ph * Math.pow(s.T / (M * GREF), 1.5) + cn.potencia_auxiliar_W : 0;
     s.E -= s.P * h / 3600;
     const h0 = s.headYaw; s.headYaw += (s.aimYaw - s.headYaw) * Math.min(1, h / cn.tau_rumbo_s); s.yawRate = (s.headYaw - h0) / h;
+    return choque(s, cn, h, tubo);
+  }
+
+  function choque(s, cn, h, tubo) {
+    const Pp = CONFIG.fisicas.pared, q = s.q, rc = cn.radio_choque_m;
     TH.Tubo.consulta(tubo, s.p, s.est, q);
     s.toqueCd -= h; s.rasanteCd = Math.max(0, (s.rasanteCd || 0) - h);
     if (q.clear < rc) {
@@ -118,6 +142,33 @@ TH.Nave = (function () {
       return { nuevo, vn: Math.max(0, vn), dano };
     }
     return null;
+  }
+
+  // Vuelo en el vacío: propulsores (RCS e iónicos) empujan directo en la dirección pedida, sin inclinar la nave.
+  // La nave solo se ladea un poco al acelerar de lado (estético). Sin ala, sin viento; el tope de velocidad lo
+  // mantiene el computador de vuelo con retrocohetes.
+  function pasoVacio(s, cn, m, h, tubo, EN, M, G, w, vf) {
+    const Tmax = cn.empuje_peso * M * GREF;
+    let Tm = Math.min(_T.length(), Tmax); if (!(s.E > 0)) Tm = 0;
+    s.T += (Tm - s.T) * Math.min(1, h / cn.tau_motor_s);
+    // actitud: casi vertical, con un ladeo suave hacia la aceleración lateral
+    _dT.set(_a.x * 0.045, 1, _a.z * 0.045).normalize();
+    const ang = Math.acos(TH.clamp(s.up.dot(_dT), -1, 1));
+    if (ang > 1e-5) {
+      const st = Math.min(ang * Math.min(1, h / cn.tau_actitud_s), cn.giro_actitud_max_grados_s * D * h);
+      _qq.setFromUnitVectors(s.up, _dT); _qi.set(0, 0, 0, 1).slerp(_qq, st / ang); s.up.applyQuaternion(_qi).normalize();
+    }
+    s.L = 0;
+    const lT = _T.length();
+    _F.copy(lT > 1e-6 ? _T : _v0).multiplyScalar(lT > 1e-6 ? s.T / lT : 0); _F.y -= M * G;
+    const sp = s.v.length();
+    _F.addScaledVector(s.v, -0.5 * CONFIG.fisicas.densidad_aire_kg_m3 * cn.cd_a_m2 * sp - cn.arrastre_lineal_N_s_m); // limitador del computador
+    if (cn.ala) _F.addScaledVector(_rh, -s.v.dot(_rh) * cn.ala.amortiguacion_lateral_1_s * M * w); // RCS anula el derrape
+    s.v.addScaledVector(_F, h / M); s.p.addScaledVector(s.v, h);
+    s.P = s.E > 0 ? s.Ph * Math.pow(s.T / (M * GREF), 1.5) + cn.potencia_auxiliar_W : 0;
+    s.E -= s.P * h / 3600;
+    const h0 = s.headYaw; s.headYaw += (s.aimYaw - s.headYaw) * Math.min(1, h / cn.tau_rumbo_s); s.yawRate = (s.headYaw - h0) / h;
+    return choque(s, cn, h, tubo);
   }
 
   const _x = new V(), _z = new V(), _y = new V(), _mm = new THREE.Matrix4(), _pB = new V(), _pLoc = new V();
@@ -139,13 +190,20 @@ TH.Nave = (function () {
     const maxInc = m.inclinacion_ducto_max_grados * D;
     mod.inc += (w * maxInc - mod.inc) * Math.min(1, dt / 0.26);
     const fracT = maxInc > 0.01 ? TH.clamp(mod.inc / maxInc, 0, 1) : w;
-    const emp = s ? TH.clamp(s.T / (cn.empuje_peso * cn.masa_kg * CONFIG.fisicas.gravedad_m_s2), 0, 1) : 0.45;
+    const emp = s ? TH.clamp(s.T / (cn.empuje_peso * cn.masa_kg * GREF) * (TH.Entorno && TH.Entorno.vacio ? 2.2 : 1), 0, 1) : 0.45;
+    const vac = !!(TH.Entorno && TH.Entorno.vacio);
     const enHiper = s && s.hiperT > 0;
 
     mod.ductos.forEach(d => {
       const on = d.apagaEnAla ? Math.max(0, 1 - fracT * 1.15) : 1, op = d.op || [0.15, 0.75];
       if (d.inclina !== false) d.piv.rotation.x = -mod.inc;
-      d.rotor.rotation.y += dt * (48 + 190 * Math.sqrt(emp)) * on;
+      // sin aire las hélices no sirven: se ocultan y se enciende el núcleo del propulsor iónico
+      d.rotor.visible = !vac;
+      if (d.ionico) {
+        d.ionico.visible = vac;
+        if (vac) { const k = (0.35 + 0.65 * emp) * on; d.ionico.userData.mat.forEach((mt, j) => { mt.opacity = TH.clamp(k * (j ? 0.55 : 0.95) * (0.92 + 0.08 * Math.sin(mod.t * 31 + j)), 0, 1); }); }
+      }
+      if (!vac) d.rotor.rotation.y += dt * (48 + 190 * Math.sqrt(emp)) * on;
       d.disco.material.opacity = (op[0] + op[1] * emp) * on;
     });
 
