@@ -27,12 +27,12 @@ CONFIG.armas = {
   poderes: {
     carga_inicial: 60, carga_max: 100,
     puntos_por_unidad: 20,
-    escudo:     { nombre: "Escudo",     costo: 40, duracion_s: 5.5, color: "#38e8ff" },
-    sobrecarga: { nombre: "Ataque ×2",  costo: 45, duracion_s: 6.0, factor_cadencia: 1.9, factor_dano: 1.8, color: "#ff3df0" },
+    escudo:     { nombre: "Escudo",     costo: 40, duracion_s: 7.0, color: "#38e8ff" },
+    sobrecarga: { nombre: "Ataque ×2",  costo: 45, duracion_s: 7.5, factor_cadencia: 2.0, factor_dano: 1.9, color: "#ff3df0" },
     hipervelocidad: {
-      nombre: "Hiper-Turbo", costo: 65, duracion_s: 3.8, velocidad_m_s: 58,
+      nombre: "Hiper-Turbo", costo: 65, duracion_s: 4.2, velocidad_m_s: 58,
       anticipacion_m: 12, respuesta_s: 0.15, campo_vision_extra_grados: 22,
-      radio_arrasa_m: 2.4, color: "#00f5d4"
+      radio_arrasa_m: 2.6, color: "#00f5d4"
     }
   }
 };

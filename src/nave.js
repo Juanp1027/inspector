@@ -2,9 +2,11 @@
 TH.Nave = (function () {
   const V = THREE.Vector3, D = TH.D;
   function crearEstelas(mod, scene) {
-    const N = 32, col = new THREE.Color(mod.cn.modelo.color_acento);
-    const emisores = (mod.puntas && mod.puntas.length ? mod.puntas : mod.ductos.map(d => d.salida));
+    // Estelas: exactamente una por cada motor (sin duplicar con puntas de ala; así una nave de 4 motores tiene 4 estelas).
+    const N = 22, colM = new THREE.Color(mod.cn.modelo.color_estela);
+    const emisores = (mod.ductos && mod.ductos.length ? mod.ductos.filter(d => !d.sinEstela).map(d => d.salida) : (mod.puntas || []));
     mod.estelas = emisores.map(em => {
+      const col = colM;
       const pos = new Float32Array(N * 2 * 3), cl = new Float32Array(N * 2 * 3), idx = [];
       for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
       const g = new THREE.BufferGeometry();
@@ -20,8 +22,8 @@ TH.Nave = (function () {
   const _w = new V(), _s = new V(), _tc = new V(), _seg = new V();
   function actualizarEstelas(mod, cam, s) {
     if (!mod.estelas) return;
-    const vel = s ? s.v.length() : 0, wAla = s ? (s.w || 0) : 0, enHiper = s && s.hiperT > 0;
-    const vis = enHiper ? 1.0 : wAla * TH.clamp((vel - 6.5) / 9, 0, 1);
+    const vel = s ? s.v.length() : 0, enHiper = s && s.hiperT > 0;
+    const vis = enHiper ? 1.0 : TH.clamp((vel - 3.5) / 10, 0, 1);
     mod.estelas.forEach(e => {
       e.em.getWorldPosition(_w);
       if (vis < 0.02) { e.hist.length = 0; e.me.visible = false; return; }
@@ -32,9 +34,9 @@ TH.Nave = (function () {
       for (let i = 0; i < e.N; i++) {
         const p = e.hist[Math.min(i, n - 1)], q = e.hist[Math.min(i + 1, n - 1)], age = i / (e.N - 1);
         _seg.subVectors(p, q); if (_seg.lengthSq() < 1e-8) _seg.set(0, 0, 1);
-        _tc.subVectors(cam.position, p); _s.crossVectors(_seg, _tc).normalize().multiplyScalar((0.008 + 0.026 * (1 - age)) * (enHiper ? 1.8 : 1));
+        _tc.subVectors(cam.position, p); _s.crossVectors(_seg, _tc).normalize().multiplyScalar((0.004 + 0.017 * Math.pow(1 - age, 1.5)) * (enHiper ? 1.8 : 1));
         pos.set([p.x + _s.x, p.y + _s.y, p.z + _s.z, p.x - _s.x, p.y - _s.y, p.z - _s.z], i * 6);
-        const k = Math.pow(1 - age, 2.2) * vis * (enHiper ? 1.1 : 0.65) * (i < n ? 1 : 0);
+        const k = Math.pow(1 - age, 2.8) * vis * (enHiper ? 1.05 : 0.55) * (i < n ? 1 : 0);
         cl.set([e.col.r * k, e.col.g * k, e.col.b * k, e.col.r * k, e.col.g * k, e.col.b * k], i * 6);
       }
       e.me.geometry.attributes.position.needsUpdate = true;
@@ -50,7 +52,8 @@ TH.Nave = (function () {
       aimYaw: yaw, aimPitch: 0, headYaw: yaw, E, Emax: E, P: 0,
       Ph: Math.max(50, E * 3600 / (cn.duracion_estacionario_min * 60) - cn.potencia_auxiliar_W),
       est: { h: [] }, q: { c: new V(), nOut: new V(), tan: new V(), clear: 9 },
-      gust: 0, gustTgt: 0, gustT: 0, toqueCd: 0, rasanteCd: 0, pp: pos.clone(), rp: pos.clone()
+      gust: 0, gustTgt: 0, gustT: 0, toqueCd: 0, rasanteCd: 0, pp: pos.clone(), rp: pos.clone(),
+      tonelT: 0, tonelDir: 1, tonelCd: 0
     };
   }
   const _f = new V(), _r = new V(), _fh = new V(), _rh = new V(), _fb = new V(), _a = new V(), _T = new V(), _dT = new V(), _Tr = new V(), _dR = new V();
@@ -79,7 +82,9 @@ TH.Nave = (function () {
     const w = ALc ? TH.sstep(ALc.velocidad_transicion_m_s, ALc.velocidad_ala_plena_m_s, vf) : 0; s.w = w;
     if (ALc) s.aimYaw -= m.mx * w * ALc.alabeo_gira_grados_s * D * h;
     const fwd = TH.dir(s.aimYaw, s.aimPitch, _f), rt = TH.derecha(s.aimYaw, _r);
-    _a.set(0, 0, 0).addScaledVector(fwd, m.my * A.adelante).addScaledVector(rt, m.mx * A.lateral * (1 - 0.5 * w)); _a.y += m.vert * A.vertical;
+    // Al ir hacia atrás (S / frenar) usamos el vector horizontal (_fh) para que nunca te dispare hacia arriba
+    const dirY = m.my >= 0 ? fwd : _fh;
+    _a.set(0, 0, 0).addScaledVector(dirY, m.my * A.adelante).addScaledVector(rt, m.mx * A.lateral * (1 - 0.5 * w)); _a.y += m.vert * A.vertical;
     const mag = Math.min(1, Math.max(Math.abs(m.mx), Math.abs(m.my), Math.abs(m.vert)));
     _a.addScaledVector(s.v, -cn.freno_asistido_1_s * TH.clamp(1 - mag / 0.3, 0, 1) * (1 - 0.6 * w));
     _T.copy(_a).multiplyScalar(M); _T.y += M * G;
@@ -172,6 +177,7 @@ TH.Nave = (function () {
   }
 
   const _x = new V(), _z = new V(), _y = new V(), _mm = new THREE.Matrix4(), _pB = new V(), _pLoc = new V();
+  const _cAzulJet = new THREE.Color(0x32a4ff), _cNaranjaJet = new THREE.Color(0xff6b2b), _cAzulNuc = new THREE.Color(0xc4ecff);
   function orientar(s, out) {
     _y.copy(s.up); TH.dir(s.headYaw, s.aimPitch * 0.82 * (s.w || 0), _z).negate();
     _x.crossVectors(_y, _z).normalize(); _z.crossVectors(_x, _y).normalize();
@@ -245,20 +251,30 @@ TH.Nave = (function () {
       mod.llamas.forEach(ll => {
         const on = ll.apaga ? Math.max(0, 1 - fracT * 1.18) : 1;
         ll.cono.visible = on > 0.04;
-        const pulso = 0.9 + 0.18 * Math.sin(mod.t * 48 + Math.random() * 1.2);
-        const largo = (0.38 + 1.42 * emp + (enHiper ? 1.25 : 0)) * pulso * on;
-        ll.cono.scale.set(0.86 + 0.2 * emp, largo, 0.86 + 0.2 * emp);
-        ll.matC.opacity = (0.38 + 0.54 * emp) * on;
-        if (enHiper) ll.matC.color.setHex(0x5cffc9); else ll.matC.color.copy(ll.colorBase);
+        const pulso = 0.94 + 0.1 * Math.sin(mod.t * 52 + Math.random() * 1.2);
+        const largo = (0.55 + 1.1 * emp + (enHiper ? 0.95 : 0)) * pulso * on;
+        ll.cono.scale.set(0.88 + 0.2 * emp, largo, 0.88 + 0.2 * emp);
+        if (ll.u) {
+          ll.u.uT.value = mod.t;
+          ll.u.uEmp.value = enHiper ? 1.25 : emp;
+          ll.u.uOp.value = on;
+        }
       });
     }
 
     mod.motores.forEach(gl => {
       const base = gl.userData.base || (gl.userData.base = gl.scale.x), on = gl.userData.apaga ? Math.max(0, 1 - fracT * 1.15) : 1;
-      gl.scale.setScalar(base * (0.45 + 1.15 * emp * (0.92 + 0.16 * Math.random())) * Math.max(0.05, on));
-      gl.material.opacity = (0.35 + 0.6 * emp) * on;
+      gl.material.color.copy(_cAzulJet);
+      gl.scale.setScalar(base * (0.62 + 0.72 * emp * (0.93 + 0.14 * Math.random())) * Math.max(0.05, on));
+      gl.material.opacity = (0.28 + 0.36 * emp + (enHiper ? 0.16 : 0)) * on;
     });
     mod.luces.forEach(l => { if (l.tipo === "estrobo") l.gl.visible = (mod.t % 1.1) < 0.07 || ((mod.t % 1.1) > 0.16 && (mod.t % 1.1) < 0.21); });
+    if (s && s.tonelT > 0) {
+      const u = TH.clamp(1 - s.tonelT / 0.44, 0, 1);
+      mod.cuerpo.rotation.z = -(s.tonelDir || 1) * Math.PI * 2 * (u * u * (3 - 2 * u));
+    } else {
+      mod.cuerpo.rotation.z *= Math.max(0, 1 - dt * 16);
+    }
     mod.cuerpo.visible = visible;
     if (cam) actualizarEstelas(mod, cam, s);
   }

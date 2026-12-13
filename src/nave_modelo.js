@@ -192,6 +192,118 @@ TH.NaveModelo = (function () {
     });
   }
 
+  // ---------------------------------------------------------------- PINTURA POR PÍXEL (2026/12/05)
+  // Los esquemas (rayas, franjas, camuflaje…) se calculan en la tarjeta de video para cada píxel, no por vértice:
+  // bordes nítidos a cualquier distancia. Encima: filetes finos en el borde de cada franja, líneas de paneles
+  // (juntas del fuselaje y de las alas) y un leve desgaste. La posición y la normal de cada vértice en el espacio
+  // de la nave se hornean en atributos (aPint, aPintN) para que el dibujo viaje pegado a cada pieza.
+  function hornearPintura(g, mats) {
+    g.updateMatrixWorld(true);
+    const inv = g.matrixWorld.clone().invert(), M = new THREE.Matrix4(), NM = new THREE.Matrix3();
+    const p = new V(), n = new V();
+    g.traverse(o => {
+      if (!o.isMesh || mats.indexOf(o.material) < 0) return;
+      const geo = o.geometry, P = geo.attributes.position; if (!geo.attributes.normal) geo.computeVertexNormals();
+      const N = geo.attributes.normal, ap = new Float32Array(P.count * 3), an = new Float32Array(P.count * 3);
+      M.multiplyMatrices(inv, o.matrixWorld); NM.getNormalMatrix(M);
+      for (let i = 0; i < P.count; i++) {
+        p.fromBufferAttribute(P, i).applyMatrix4(M); n.fromBufferAttribute(N, i).applyMatrix3(NM).normalize();
+        ap[i * 3] = p.x; ap[i * 3 + 1] = p.y; ap[i * 3 + 2] = p.z; an[i * 3] = n.x; an[i * 3 + 1] = n.y; an[i * 3 + 2] = n.z;
+      }
+      geo.setAttribute("aPint", new THREE.BufferAttribute(ap, 3)); geo.setAttribute("aPintN", new THREE.BufferAttribute(an, 3));
+    });
+  }
+  const PAT_ID = { carreras: 1, camuflaje: 2, furtivo: 3, bandas: 4, garra: 5, peligro: 6, transporte: 7 };
+  const GLSL_PINTURA = `
+    varying vec3 vPint; varying vec3 vPintN;
+    uniform float uL, uR, uSp; uniform int uPat; uniform vec3 uFranja, uOsc, uAcento;
+    // transición suave con antialias (el ancho nunca baja de un píxel); a > b invierte el sentido
+    float ssA(float a, float b, float x) {
+      float aa = fwidth(x) * 0.75, lo = min(a, b), hi = max(a, b);
+      if (hi - lo < 2.0 * aa) { float m = 0.5 * (lo + hi); lo = m - aa; hi = m + aa; }
+      float k = clamp((x - lo) / (hi - lo), 0.0, 1.0); k = k * k * (3.0 - 2.0 * k);
+      return a < b ? k : 1.0 - k;
+    }
+    float bnd(float x, float a, float b, float w) { return ssA(a - w, a + w, x) * (1.0 - ssA(b - w, b + w, x)); }
+    // filete: línea fina justo en el borde de una máscara (0→1)
+    float filete(float m) { float e = fwidth(m) * 1.4 + 1e-4; return clamp(1.0 - abs(m - 0.5) / (0.5 * e + 0.06), 0.0, 1.0) * step(0.02, m) * step(m, 0.98); }
+    float hashP(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float ruidoP(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(hashP(i), hashP(i + vec3(1,0,0)), f.x), mix(hashP(i + vec3(0,1,0)), hashP(i + vec3(1,1,0)), f.x), f.y),
+                 mix(mix(hashP(i + vec3(0,0,1)), hashP(i + vec3(1,0,1)), f.x), mix(hashP(i + vec3(0,1,1)), hashP(i + vec3(1,1,1)), f.x), f.y), f.z); }
+    // línea de panel: junta fina cada 'paso' metros
+    float junta(float x, float paso, float ancho) { float d = abs(fract(x / paso + 0.5) - 0.5) * paso; float aa = fwidth(x) + 1e-5; return 1.0 - smoothstep(ancho, ancho + aa, d); }
+
+    vec3 pintarNave(vec3 c) {
+      vec3 p = vPint, n = normalize(vPintN); float L = uL, R = uR, sp = uSp, ax = abs(p.x);
+      float mF = 0.0, mA = 0.0, mO = 0.0;
+      if (uPat == 1) {        // carreras: doble raya de lomo, puntas y aletas
+        float arriba = ssA(-0.1, 0.25, n.y);
+        float rayas = (p.y > 0.0 && ax < 1.2 * R) ? max(bnd(ax, 0.1 * R, 0.2 * R, 0.004 * R), bnd(ax, 0.3 * R, 0.36 * R, 0.004 * R)) * arriba : 0.0;
+        mF = max(max(rayas, ssA(0.76 * sp, 0.77 * sp, ax)), ssA(1.05 * R, 1.07 * R, p.y));
+        mA = bnd(ax, 0.705 * sp, 0.735 * sp, 0.002 * sp) * 0.9;
+        mO = ssA(-0.43 * L, -0.44 * L, p.z) * 0.9;
+      } else if (uPat == 2) { // camuflaje: manchas de bordes duros arriba, puntas de acento
+        float f = 9.0 / L, r = ruidoP(vec3(p.x * f + 3.1, p.y * f * 0.6, p.z * f)) * 0.7 + ruidoP(vec3(p.x, p.y, p.z) * f * 2.3) * 0.3;
+        mF = ssA(0.5, 0.515, r) * ssA(-0.35, 0.1, n.y);
+        mA = max(ssA(0.9 * sp, 0.91 * sp, ax), ssA(2.25 * R, 2.28 * R, p.y)) * 0.9;
+        mO = ssA(-0.44 * L, -0.45 * L, p.z) * 0.85;
+      } else if (uPat == 3) { // furtivo: gran chevron, bordes de cola en acento
+        float d = p.z - 0.55 * ax;
+        mF = bnd(d, -0.16 * L, -0.04 * L, 0.002 * L) * ssA(-0.2, 0.2, n.y);
+        mA = max(ssA(1.25 * R, 1.28 * R, p.y), ssA(0.95 * sp, 0.96 * sp, ax)) * 0.9;
+      } else if (uPat == 4) { // bandas: nariz, banda tras cabina, puntas y aletas
+        float dentro = step(ax, 1.05 * R);
+        mF = max(max(ssA(-0.34 * L, -0.355 * L, p.z), bnd(p.z, 0.02 * L, 0.09 * L, 0.0015 * L) * dentro), max(ssA(0.78 * sp, 0.795 * sp, ax), ssA(0.75 * R, 0.77 * R, abs(p.y)) * step(ax, 1.6 * R)));
+        mA = bnd(p.z, 0.11 * L, 0.125 * L, 0.001 * L) * dentro * 0.9;
+      } else if (uPat == 5) { // garra: zarpazos en diagonal siguiendo la flecha invertida
+        float d = ax * 0.55 + p.z, q = ax - 0.9 * d;
+        float g = ax > 1.1 * R ? max(bnd(q, 0.62 * sp, 0.7 * sp, 0.002 * sp), bnd(q, 0.78 * sp, 0.82 * sp, 0.002 * sp)) * ssA(-0.2, 0.2, n.y) : 0.0;
+        mF = max(g, max(ssA(-0.42 * L, -0.435 * L, p.z), ssA(1.3 * R, 1.33 * R, p.y)));
+      } else if (uPat == 6) { // peligro: chevrones en V en la nariz, puntas oscuras con filo de acento
+        float s = (p.z + ax * 0.6 + 0.47 * L) / (0.05 * L);
+        float nariz = (s > 0.0 && s < 5.0) ? ssA(0.42, 0.46, fract(s)) * (1.0 - ssA(0.94, 0.98, fract(s))) : 0.0;
+        mF = max(nariz * step(ax, 1.2 * R), max(ssA(0.84 * sp, 0.85 * sp, ax), ssA(1.02 * R, 1.04 * R, p.y))) * 0.95;
+        mA = bnd(ax, 0.8 * sp, 0.825 * sp, 0.0015 * sp) * 0.85;
+        mO = ssA(0.1, -0.4, n.y) * 0.35;
+      } else if (uPat == 7) { // transporte: panza y colas, línea lateral de acento
+        mF = max(ssA(-0.08 * R, -0.12 * R, p.y) * step(ax, 1.8 * R), max(ssA(0.62 * R, 0.65 * R, p.y), ssA(0.86 * sp, 0.875 * sp, ax)));
+        mA = bnd(p.y, -0.02 * R, 0.04 * R, 0.003 * R) * step(ax, 1.75 * R) * 0.9;
+      }
+      c = mix(c, uFranja, mF);
+      c = mix(c, uAcento, mA);
+      c = mix(c, uOsc, mO);
+      // filetes finos claros/oscuros en los bordes de cada franja (acabado de pintura de competición)
+      float fil = max(filete(mF), filete(mA / 0.9));
+      c = mix(c, mix(c * 0.45, vec3(1.0), 0.18), fil * 0.55);
+      // líneas de paneles: anillos del fuselaje y juntas de las alas
+      float enFus = 1.0 - step(1.35 * R, ax);
+      // pocas juntas y bien puestas (no cuadrícula): anillos del fuselaje y una junta a lo largo y a lo ancho del ala
+      float pan = enFus * junta(p.z + 0.05 * L, 0.19 * L, 0.0007 * L) + (1.0 - enFus) * max(junta(ax - 0.08 * sp, 0.34 * sp, 0.0009 * sp), junta(p.z, 0.21 * L, 0.0007 * L) * 0.7);
+      c *= 1.0 - 0.22 * clamp(pan, 0.0, 1.0);
+      // desgaste leve: variación fina y suciedad hacia el borde de salida y la panza
+      float suc = ruidoP(p * (60.0 / L)) * 0.5 + ruidoP(p * (190.0 / L)) * 0.5;
+      c *= 0.95 + 0.07 * suc - 0.05 * ssA(0.1, -0.5, n.y);
+      return c;
+    }
+  `;
+  function pinturaShader(mats, patron, k) {
+    mats.forEach(mat => {
+      mat.extensions = Object.assign(mat.extensions || {}, { derivatives: true });
+      mat.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, {
+          uL: { value: k.L }, uR: { value: k.R }, uSp: { value: k.sp }, uPat: { value: PAT_ID[patron] || 0 },
+          uFranja: { value: k.colFranja }, uOsc: { value: k.colOsc }, uAcento: { value: k.colAcento }
+        });
+        sh.vertexShader = "attribute vec3 aPint; attribute vec3 aPintN; varying vec3 vPint; varying vec3 vPintN;\n" +
+          sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vPint = aPint; vPintN = aPintN;");
+        sh.fragmentShader = GLSL_PINTURA + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb = pintarNave(diffuseColor.rgb);");
+      };
+      mat.customProgramCacheKey = () => "pintura_" + patron;
+      mat.needsUpdate = true;
+    });
+  }
+
   // ---------------------------------------------------------------- MODELO
   function crear(cn) {
     const m = cn.modelo, arq = m.arquitectura || "vortice_x";
@@ -283,14 +395,60 @@ TH.NaveModelo = (function () {
     };
 
     // ---------- piezas mecánicas
+    // Shader de chorro a reacción caliente tipo candela (Stoke Space / postcombustión real):
+    // núcleo azul eléctrico incandescente con diamantes de Mach + lenguas turbulentas de fuego naranja-dorado vivo.
     const crearLlama = (padre, r, yPos, apaga) => {
       const gl = new THREE.Group(); gl.position.y = yPos; padre.add(gl);
-      const geoC = new THREE.ConeGeometry(r * 0.72, r * 3.9, 20, 1, true); geoC.rotateX(Math.PI); geoC.translate(0, -r * 1.95, 0);
-      const matC = new THREE.MeshBasicMaterial({ color: m.color_estela, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-      const cono = new THREE.Mesh(geoC, matC); gl.add(cono);
-      const geoN = new THREE.ConeGeometry(r * 0.36, r * 2.2, 16, 1, true); geoN.rotateX(Math.PI); geoN.translate(0, -r * 1.1, 0);
-      cono.add(new THREE.Mesh(geoN, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })));
-      llamas.push({ cono: gl, matC, apaga: !!apaga, colorBase: new THREE.Color(m.color_estela) });
+      const u = { uT: { value: 0 }, uEmp: { value: 0.65 }, uOp: { value: 1.0 } };
+      const mkMat = (cFuego, cInt, cNuc, fres, machAmp, fuegoAmp) => new THREE.ShaderMaterial({
+        uniforms: Object.assign({
+          uFuego: { value: new THREE.Color(cFuego) }, uInt: { value: new THREE.Color(cInt) },
+          uNuc: { value: new THREE.Color(cNuc) }, uFres: { value: fres }, uMach: { value: machAmp }, uFAmp: { value: fuegoAmp }
+        }, u),
+        vertexShader: `
+          varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+          uniform float uT, uEmp;
+          void main() {
+            vUv = uv;
+            float y = 1.0 - uv.y;
+            // vibración térmica sutil en la punta del chorro (sensación de fuego vivo / candela)
+            vec3 pos = position;
+            float turb = sin(y * 18.0 - uT * 42.0 + position.x * 30.0) * 0.06 * y * (0.5 + 0.5 * uEmp);
+            pos.x += pos.x * turb; pos.z += pos.z * turb;
+            vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+            vN = normalize(normalMatrix * normal);
+            vV = normalize(-mv.xyz);
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `
+          varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+          uniform float uT, uEmp, uOp, uFres, uMach, uFAmp;
+          uniform vec3 uFuego, uInt, uNuc;
+          void main() {
+            float y = 1.0 - vUv.y; // 0 en la boca de la tobera, 1 en la punta del chorro
+            float ang = vUv.x * 6.28318;
+            float borde = pow(clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), uFres);
+            float cola = pow(clamp(1.0 - y, 0.0, 1.0), 1.35) * smoothstep(0.0, 0.05, y);
+            // turbulencia de llama viva (candela) fluyendo a alta velocidad desde la tobera
+            float llama = 0.5 + 0.5 * sin(y * 22.0 - uT * 48.0 + sin(ang * 3.0 + uT * 14.0) * 1.4);
+            float mach = pow(0.5 + 0.5 * cos(y * 16.0 - uT * 28.0), 3.4) * (1.0 - y * 0.65) * uMach;
+            float flick = 0.88 + 0.14 * sin(uT * 58.0 + y * 13.0) * (0.7 + 0.3 * llama);
+            // mezcla térmica: núcleo azul-blanco súper caliente → azul eléctrico → bordes/punta en fuego naranja vivo
+            float zonaCalor = clamp((1.0 - borde) * 0.95 + y * 0.85 + llama * 0.25, 0.0, 1.0) * uFAmp;
+            vec3 col = mix(uInt, uFuego, smoothstep(0.25, 0.88, zonaCalor));
+            col = mix(col, uNuc, clamp(pow(borde, 2.0) * (1.0 - y * 0.5) + mach * 0.9, 0.0, 1.0));
+            float a = borde * cola * (0.62 + 0.45 * uEmp) * (1.0 + mach * 0.55 + llama * 0.22 * uFAmp) * flick * uOp;
+            gl_FragColor = vec4(col, clamp(a, 0.0, 0.98));
+          }`,
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      });
+      // Envolvente externa caliente: azul eléctrico en la base que se enciende en fuego naranja-dorado hacia afuera/punta
+      const perfExt = [[r * 0.70, 0], [r * 0.80, -r * 0.48], [r * 0.66, -r * 1.45], [r * 0.40, -r * 2.75], [r * 0.08, -r * 3.85]].map(([a, b]) => new THREE.Vector2(a, b));
+      gl.add(new THREE.Mesh(new THREE.LatheGeometry(perfExt, 28), mkMat(0xff5e14, 0x1e9cff, 0xc8f2ff, 1.38, 0.45, 0.95)));
+      // Núcleo interno supersónico con diamantes de Mach azul eléctrico y centro incandescente blanco-caliente
+      const perfNuc = [[r * 0.44, -r * 0.04], [r * 0.42, -r * 0.52], [r * 0.30, -r * 1.38], [r * 0.15, -r * 2.35], [r * 0.03, -r * 2.9]].map(([a, b]) => new THREE.Vector2(a, b));
+      gl.add(new THREE.Mesh(new THREE.LatheGeometry(perfNuc, 24), mkMat(0xffa430, 0x38c2ff, 0xfff8ea, 1.85, 1.15, 0.35)));
+      llamas.push({ cono: gl, u, apaga: !!apaga });
     };
     const petalos = (padre, r, yBase, n) => {
       const gI = new THREE.Group(); gI.position.y = yBase; padre.add(gI); const lista = [];
@@ -370,51 +528,54 @@ TH.NaveModelo = (function () {
       labio.rotation.x = Math.PI / 2; labio.rotation.z = Math.PI / 2 - fase; labio.position.y = h * 0.5; piv.add(labio);
       // fondo oscuro (nunca se ve a través del ducto)
       const fondo = new THREE.Mesh(new THREE.CircleGeometry(rI * 1.001, lados, fase - Math.PI / 2), carbono); fondo.rotation.x = -Math.PI / 2; fondo.position.y = -h * 0.08; piv.add(fondo);
-      // rotor + cubo
-      const rotor = new THREE.Group(); rotor.position.y = h * 0.18; piv.add(rotor);
-      const nP = m.palas || 12, rPunta = rI * apo * 0.94;
-      const matPala = nP <= 5 ? new THREE.MeshStandardMaterial({ color: m.palas_color || m.color_casco, metalness: 0.5, roughness: 0.35, side: THREE.DoubleSide })
-        : Object.assign(titanio.clone(), { side: THREE.DoubleSide });
-      const geoPala = hoja(m.palas_forma || (nP <= 5 ? "ancha" : "turbina"), rI * 0.2, rPunta, nP);
+      // rotor tipo turbofan empotrado + cono de choque supersónico estilo SR-71 en el centro
+      const rotor = new THREE.Group(); rotor.position.y = h * 0.04; piv.add(rotor);
+      const nP = 18, rPunta = rI * apo * 0.95;
+      const matPala = new THREE.MeshStandardMaterial({ color: 0x1a222d, metalness: 0.85, roughness: 0.35, envMapIntensity: 1.0, side: THREE.DoubleSide });
+      const geoPala = hoja("turbina", rI * 0.28, rPunta, nP);
       for (let k = 0; k < nP; k++) {
-        const pa = new THREE.Mesh(geoPala, matPala); pa.rotation.x = nP <= 5 ? 0.32 : 0.5;
+        const pa = new THREE.Mesh(geoPala, matPala); pa.rotation.x = 0.52;
         const hb = new THREE.Group(); hb.rotation.y = (k / nP) * Math.PI * 2; hb.add(pa); rotor.add(hb);
       }
-      const cubo = new THREE.Mesh(new THREE.LatheGeometry([[0, h * 0.12], [rI * 0.16, h * 0.1], [rI * 0.24, h * 0.04], [rI * 0.26, -h * 0.06], [0, -h * 0.06]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 24), titanio);
-      rotor.add(cubo);
+      const velo = new THREE.Mesh(new THREE.RingGeometry(rI * 0.28, rPunta * 0.98, lados), new THREE.MeshStandardMaterial({ color: 0x0b1118, metalness: 0.6, roughness: 0.5, transparent: true, opacity: 0.38, side: THREE.DoubleSide }));
+      velo.rotation.x = -Math.PI / 2; velo.position.y = -h * 0.03; rotor.add(velo);
+      // cono de choque supersónico (aguja central fina de titanio oscuro que asoma del centro de la admisión)
+      const espiga = new THREE.Mesh(new THREE.LatheGeometry([[0, h * 0.60], [rI * 0.12, h * 0.44], [rI * 0.26, h * 0.20], [rI * 0.30, 0], [0, 0]].map(([r, y]) => new THREE.Vector2(r, y)).reverse(), 24), oscuro);
+      rotor.add(espiga);
+      const aroEsp = new THREE.Mesh(new THREE.TorusGeometry(rI * 0.22, rI * 0.025, 8, 24), acento); aroEsp.rotation.x = Math.PI / 2; aroEsp.position.y = h * 0.28; rotor.add(aroEsp);
       // estatores
       for (let k = 0; k < 4; k++) {
-        const es = new THREE.Mesh(new THREE.BoxGeometry(rI * apo * 1.98, h * 0.12, 0.003), oscuro);
-        es.rotation.y = k * Math.PI / 4 + Math.PI / 8; es.position.y = -h * 0.02; if (k < 2) piv.add(es);
+        const es = new THREE.Mesh(new THREE.BoxGeometry(rI * apo * 1.98, h * 0.1, 0.003), oscuro);
+        es.rotation.y = k * Math.PI / 4 + Math.PI / 8; es.position.y = -h * 0.04; if (k < 2) piv.add(es);
       }
       if (largo) petalos(piv, rI * 1.02, -h * 0.5, 12);
-      const disco = new THREE.Mesh(new THREE.CircleGeometry(rI * 0.92, lados, Math.PI / 2 - fase), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-      disco.rotation.x = Math.PI / 2; disco.position.y = -h * 0.5 - 0.002; piv.add(disco);
+      // núcleo de postcombustión empotrado (color de la estela, no disco blanco plano)
+      const disco = new THREE.Mesh(new THREE.CircleGeometry(rI * 0.62, lados, Math.PI / 2 - fase), new THREE.MeshBasicMaterial({ color: m.color_estela, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      disco.rotation.x = Math.PI / 2; disco.position.y = -h * 0.38; piv.add(disco);
       crearLlama(piv, rI * 0.95, -h * 0.5, o.apagaEnAla);
-      const gl = TH.glow(m.color_estela, rI * 4); gl.position.y = -h * 0.5 - rI * 0.6; gl.userData.apaga = !!o.apagaEnAla; piv.add(gl); motores.push(gl);
+      const gl = TH.glow("#3ea8ff", rI * 2.3); gl.position.y = -h * 0.5 - rI * 0.4; gl.userData.apaga = !!o.apagaEnAla; piv.add(gl); motores.push(gl);
       const salida = new THREE.Object3D(); salida.position.y = -h * 0.5 - 0.02; piv.add(salida);
-      // Propulsor para el vacío: el ducto se vuelve una cápsula propulsora limpia. Adelante, una cúpula lisa del color
-      // del casco tapa la admisión (sin aire no hay nada que aspirar); atrás, una tobera de campana en titanio pulido
-      // con el núcleo de plasma brillando en la garganta.
+      // Propulsor cohete/reacción para el vacío: frente aerodinámico liso y limpio (ojiva metálica oscura con punta
+      // de aleación, sin radios ni ruedas) y tobera de campana profunda atrás con garganta azul incandescente.
       const ionico = new THREE.Group(); ionico.visible = false; piv.add(ionico);
-      const mPl = new THREE.MeshBasicMaterial({ color: m.color_estela, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-      const mPl2 = mPl.clone();
-      const matCupula = new THREE.MeshStandardMaterial({ color: m.color_casco, metalness: 0.35, roughness: 0.28, envMapIntensity: 1.2, side: THREE.DoubleSide });
-      // tapa plana al ras de la admisión, con un bisel fino en el borde (sin bulto)
-      const perfCup = [[0, h * 0.5], [rI * 0.88, h * 0.5], [rI * 1.0, h * 0.47], [rI * 1.01, h * 0.42]].map(([r, y]) => new THREE.Vector2(r, y));
-      const cupula = new THREE.Mesh(new THREE.LatheGeometry(perfCup, 40), matCupula); ionico.add(cupula);
-      const pin = new THREE.Mesh(new THREE.CylinderGeometry(rI * 0.1, rI * 0.1, h * 0.012, 24), acento); pin.position.y = h * 0.503; ionico.add(pin);
-      // tobera de campana (convergente–divergente) que asoma por la salida del ducto
-      const y0 = -h * 0.42, perfTob = [[rI * 0.7, y0], [rI * 0.5, y0 - h * 0.1], [rI * 0.42, y0 - h * 0.16], [rI * 0.5, y0 - h * 0.26], [rI * 0.66, y0 - h * 0.42], [rI * 0.8, y0 - h * 0.58], [rI * 0.84, y0 - h * 0.62]]
+      const mPl = new THREE.MeshBasicMaterial({ color: 0x38c6ff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const mPl2 = new THREE.MeshBasicMaterial({ color: 0xd8f6ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const matOjiva = new THREE.MeshStandardMaterial({ color: 0x121820, metalness: 0.55, roughness: 0.52, envMapIntensity: 0.8, side: THREE.DoubleSide });
+      const matTob = new THREE.MeshStandardMaterial({ color: 0x36414f, metalness: 0.92, roughness: 0.2, envMapIntensity: 1.8, side: THREE.DoubleSide });
+      // frente en vacío: góndola cerrada mate aerodinámica con punta supersónica fina y anillo de energía sutil (cero aspecto de parlante)
+      const perfFrente = [[rI * 1.0, h * 0.40], [rI * 0.88, h * 0.50], [rI * 0.52, h * 0.58], [rI * 0.22, h * 0.68], [0, h * 0.78]].map(([r, y]) => new THREE.Vector2(r, y));
+      ionico.add(new THREE.Mesh(new THREE.LatheGeometry(perfFrente, 36), matOjiva));
+      const aroOjiva = new THREE.Mesh(new THREE.TorusGeometry(rI * 0.52, rI * 0.026, 8, 32), acento); aroOjiva.rotation.x = Math.PI / 2; aroOjiva.position.y = h * 0.58; ionico.add(aroOjiva);
+      // tobera de campana convergente-divergente profunda que asoma por la salida
+      const y0 = -h * 0.40, perfTob = [[rI * 0.74, y0], [rI * 0.52, y0 - h * 0.12], [rI * 0.44, y0 - h * 0.18], [rI * 0.54, y0 - h * 0.30], [rI * 0.74, y0 - h * 0.48], [rI * 0.88, y0 - h * 0.64], [rI * 0.92, y0 - h * 0.68]]
         .map(([r, y]) => new THREE.Vector2(r, y));
-      const matTob = new THREE.MeshStandardMaterial({ color: 0xc9d4e0, metalness: 0.95, roughness: 0.18, envMapIntensity: 1.8, side: THREE.DoubleSide });
-      const tobera = new THREE.Mesh(new THREE.LatheGeometry(perfTob, 40), matTob); ionico.add(tobera);
-      const bordeTob = new THREE.Mesh(new THREE.TorusGeometry(rI * 0.84, rI * 0.025, 8, 40), acento); bordeTob.rotation.x = Math.PI / 2; bordeTob.position.y = y0 - h * 0.62; ionico.add(bordeTob);
-      // plasma: garganta incandescente y cono interior que se alarga con el empuje
-      const garg = new THREE.Mesh(new THREE.CircleGeometry(rI * 0.42, 32), mPl); garg.rotation.x = Math.PI / 2; garg.position.y = y0 - h * 0.16; ionico.add(garg);
-      const conoPl = new THREE.Mesh(new THREE.CylinderGeometry(rI * 0.4, rI * 0.78, h * 0.46, 32, 1, true), mPl2); conoPl.position.y = y0 - h * 0.39; ionico.add(conoPl);
+      ionico.add(new THREE.Mesh(new THREE.LatheGeometry(perfTob, 40), matTob));
+      const bordeTob = new THREE.Mesh(new THREE.TorusGeometry(rI * 0.92, rI * 0.028, 8, 40), titanio); bordeTob.rotation.x = Math.PI / 2; bordeTob.position.y = y0 - h * 0.68; ionico.add(bordeTob);
+      // plasma azul eléctrico dentro de la garganta de la campana
+      const garg = new THREE.Mesh(new THREE.CircleGeometry(rI * 0.44, 32), mPl); garg.rotation.x = Math.PI / 2; garg.position.y = y0 - h * 0.18; ionico.add(garg);
+      const conoPl = new THREE.Mesh(new THREE.CylinderGeometry(rI * 0.42, rI * 0.82, h * 0.50, 32, 1, true), mPl2); conoPl.position.y = y0 - h * 0.43; ionico.add(conoPl);
       ionico.userData.mat = [mPl, mPl2];
-      ductos.push({ piv, rotor, disco, salida, ionico, inclina: !fija, apagaEnAla: !!o.apagaEnAla, op: [0.2, 0.78] });
+      ductos.push({ piv, rotor, disco, salida, ionico, inclina: !fija, apagaEnAla: !!o.apagaEnAla, op: [0.15, 0.55] });
       return { soporte, piv };
     };
 
@@ -431,16 +592,58 @@ TH.NaveModelo = (function () {
       const disco = new THREE.Mesh(new THREE.CircleGeometry(r * 0.68, 28), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
       disco.rotation.x = Math.PI / 2; disco.position.y = -len - 0.003; piv.add(disco);
       crearLlama(piv, r * 0.9, -len, false);
-      const gl = TH.glow(m.color_estela, r * 4.4); gl.position.y = -len - r * 0.8; piv.add(gl); motores.push(gl);
+      const gl = TH.glow("#3ea8ff", r * 2.3); gl.position.y = -len - r * 0.45; piv.add(gl); motores.push(gl);
       const salida = new THREE.Object3D(); salida.position.y = -len - 0.02; piv.add(salida);
       ductos.push({ piv, rotor: new THREE.Group(), disco, salida, inclina: true, apagaEnAla: false, op: [0.25, 0.85] });
       return { codo, piv, sg };
+    };
+    // Tobera tipo Harrier (Cóndor): codo metálico curvo pegado al costado del fuselaje (sin campana colgante ni pétalos),
+    // con carenado aerodinámico delante. Gira de -Y (estacionario) a +Z (crucero) a ras del casco.
+    const toberaHarrier = (padre, pos, r, len, sg, sinEstela) => {
+      const base = new THREE.Group(); base.position.copy(pos); padre.add(base);
+      // carenado frontal pegado al costado del fuselaje (como el bulbo delante de la tobera del Harrier)
+      const bulbo = new THREE.Mesh(new THREE.SphereGeometry(r * 1.12, 18, 12), oscuro);
+      bulbo.scale.set(0.68, 0.88, 1.9); bulbo.position.set(-sg * r * 0.12, r * 0.12, -r * 1.15); base.add(bulbo);
+      const piv = new THREE.Group(); base.add(piv);
+      const curva = new THREE.QuadraticBezierCurve3(
+        new V(-sg * r * 0.55, r * 0.18, 0),
+        new V(sg * r * 0.42, r * 0.12, 0),
+        new V(sg * r * 0.42, -len, 0)
+      );
+      const matCodo = new THREE.MeshStandardMaterial({ color: 0x2c343e, metalness: 0.86, roughness: 0.3, envMapIntensity: 1.5 });
+      const geoCodo = new THREE.TubeGeometry(curva, 16, r * 0.82, 18, false);
+      const codo = new THREE.Mesh(geoCodo, matCodo); codo.scale.set(0.78, 1, 1.08); codo.castShadow = true; piv.add(codo);
+      // boca de salida oscura y aro sutil
+      const bocaX = sg * r * 0.42 * 0.78;
+      const fondo = new THREE.Mesh(new THREE.CircleGeometry(r * 0.74, 18), carbono);
+      fondo.rotation.x = Math.PI / 2; fondo.scale.set(0.78, 1.08, 1); fondo.position.set(bocaX, -len + 0.002, 0); piv.add(fondo);
+      const disco = new THREE.Mesh(new THREE.CircleGeometry(r * 0.58, 18), new THREE.MeshBasicMaterial({ color: m.color_estela, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      disco.rotation.x = Math.PI / 2; disco.scale.set(0.78, 1.08, 1); disco.position.set(bocaX, -len - 0.002, 0); piv.add(disco);
+      const gLlama = new THREE.Group(); gLlama.position.set(bocaX, 0, 0); piv.add(gLlama);
+      crearLlama(gLlama, r * 0.78, -len, false);
+      const gl = TH.glow("#3ea8ff", r * 2.0); gl.position.set(bocaX, -len - r * 0.35, 0); piv.add(gl); motores.push(gl);
+      const salida = new THREE.Object3D(); salida.position.set(bocaX, -len - 0.01, 0); piv.add(salida);
+      ductos.push({ piv, rotor: new THREE.Group(), disco, salida, inclina: true, apagaEnAla: false, sinEstela: !!sinEstela, op: [0.15, 0.55] });
+      return { base, piv };
+    };
+    // Tobera trasera fija (popa del Cóndor): carcasa cónica oscura + llama de empuje hacia atrás (+Z)
+    const toberaTrasera = (x, y, z, r, len) => {
+      const gT = new THREE.Group(); gT.position.set(x, y, z); gT.rotation.x = -Math.PI / 2; g.add(gT);
+      const matT = new THREE.MeshStandardMaterial({ color: 0x2b333d, metalness: 0.9, roughness: 0.25, envMapIntensity: 1.6, side: THREE.DoubleSide });
+      const perf = [[r * 1.1, 0], [r * 0.98, -len * 0.5], [r * 0.84, -len], [r * 0.76, -len], [r * 0.82, -len * 0.3], [0, -len * 0.2]].map(([a, b]) => new THREE.Vector2(a, b));
+      const carc = new THREE.Mesh(new THREE.LatheGeometry(perf, 28), matT); carc.castShadow = true; gT.add(carc);
+      const disco = new THREE.Mesh(new THREE.CircleGeometry(r * 0.72, 24), new THREE.MeshBasicMaterial({ color: m.color_estela, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      disco.rotation.x = Math.PI / 2; disco.position.y = -len * 0.85; gT.add(disco);
+      crearLlama(gT, r * 0.95, -len, false);
+      const gl = TH.glow("#3ea8ff", r * 2.5); gl.position.y = -len - r * 0.4; gT.add(gl); motores.push(gl);
+      const salida = new THREE.Object3D(); salida.position.y = -len - 0.01; gT.add(salida);
+      ductos.push({ piv: gT, rotor: new THREE.Group(), disco, salida, inclina: false, apagaEnAla: false, op: [0.2, 0.65] });
     };
     // Escape trasero fijo integrado en la popa (tapa oscura + aro + resplandor)
     const escapePopa = (x, y, z, rx, ry) => {
       const aro = new THREE.Mesh(new THREE.TorusGeometry(1, 0.09, 10, 40), acento); aro.scale.set(rx, ry, Math.min(rx, ry)); aro.position.set(x, y, z); g.add(aro);
       const nuc = new THREE.Mesh(new THREE.CircleGeometry(0.92, 40), new THREE.MeshBasicMaterial({ color: m.color_estela })); nuc.scale.set(rx, ry, 1); nuc.position.set(x, y, z + 0.001); g.add(nuc);
-      const gl = TH.glow(m.color_estela, Math.max(rx, ry) * 3.4); gl.position.set(x, y, z + 0.012); g.add(gl); motores.push(gl);
+      const gl = TH.glow(m.color_estela, Math.max(rx, ry) * 1.9); gl.position.set(x, y, z + 0.012); g.add(gl); motores.push(gl);
     };
     // Punta de ala: además de marcar la estela, lleva la luz de navegación montada en el borde de salida
     // (izquierda roja, derecha verde-agua): carcasa pequeña, lente encendida y un halo corto.
@@ -522,16 +725,13 @@ TH.NaveModelo = (function () {
         const ga = new THREE.Group(); ga.position.y = 0.62 * R; ga.rotation.z = sg * dh; g.add(ga);
         alaConAleron(ga, sg, [{ x: 0.2 * R, z: -0.13 * L, c: 0.38 * L, t: 0.1 }, { x: sp, z: 0.08 * L, c: 0.13 * L, t: 0.07 }]);
         punta(ga, sg * sp, 0, 0.21 * L);
-        const xT = sg * (1.12 * R + rn * 0.55);
-        const tD = toberaVectorial(g, new V(xT, -0.12 * R, -0.07 * L), rn, ln);
-        toberaVectorial(g, new V(xT, -0.12 * R, 0.15 * L), rn, ln);
-        const biela = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.22 * L, 10), cromo); biela.rotation.x = Math.PI / 2; g.add(biela);
-        bielas.push({ malla: biela, x: sg * (1.12 * R + rn * 1.3), y0: -0.12 * R, zCentro: 0.04 * L, r: rn * 0.5 });
-        actuador(g, new V(sg * 1.0 * R, 0.3 * R, -0.2 * L), tD.piv, new V(sg * rn * 0.3, -ln * 0.2, -rn * 0.6), 0.006);
+        const xT = sg * (1.02 * R);
+        // Solo dos toberas laterales al frente (estilo Harrier, un poco más grandes) + una principal atrás
+        toberaHarrier(g, new V(xT, -0.08 * R, 0.02 * L), rn, ln * 0.9, sg, false);
       });
       deriva(1, 0, 0.45 * R, 0.14 * L, 2.0 * R, 0.3 * L, 0.1 * L, 0.3 * L, 0);
       estabilizador(0.22 * R, 0.25 * R, 2.2 * R, 0.3 * L, 0.2 * L, 0.07 * L, 0.14 * L, -0.14);
-      escapePopa(0, 0.14 * R, 0.501 * L, 0.2 * R, 0.16 * R);
+      toberaTrasera(0, 0.14 * R, 0.49 * L, 0.32 * R, 0.068 * L);
 
     } else if (arq === "rayo_stealth") {
       // 3. RAYO · furtivo de aristas vivas: lomo liso, tobera trasera vectorial,
@@ -589,7 +789,7 @@ TH.NaveModelo = (function () {
       [[1, dh, true], [1, -dh, false], [-1, dh, true], [-1, -dh, false]].forEach(([sg, phi, arriba]) => {
         const ga = new THREE.Group(); ga.rotation.z = sg * phi; g.add(ga);
         alaConAleron(ga, sg, [{ x: 0.35 * R, z: -0.08 * L, c: 0.3 * L, t: 0.1 }, { x: sp, z: 0.07 * L, c: 0.14 * L, t: 0.08 }]);
-        motor(ga, new V(sg * sp, 0, 0.14 * L), { sg, r: rn, h: ln, lados: 40 });
+        motor(ga, new V(sg * sp, 0, 0.14 * L), { sg, r: rn, h: ln, largo: true, lados: 40, franja: colFranja });
         if (arriba) punta(ga, sg * sp, 0, 0.21 * L);
       });
       [-1, 1].forEach(sg => escapePopa(sg * 0.36 * R, 0, 0.421 * L, 0.24 * R, 0.16 * R));
@@ -616,45 +816,123 @@ TH.NaveModelo = (function () {
       [-1, 1].forEach(sg => {
         alaConAleron(g, sg, [{ x: 0.3 * R, z: 0.03 * L, c: 0.34 * L, t: 0.1 }, { x: sp, z: -0.12 * L, c: 0.15 * L, t: 0.07 }]);
         punta(g, sg * sp, 0, 0.03 * L);
-        motor(g, new V(sg * sp, 0, -0.05 * L), { sg, r: rn, h: ln, lados: 40 });
+        motor(g, new V(sg * sp, 0, -0.05 * L), { sg, r: rn, h: ln, largo: true, lados: 40, franja: colFranja });
         deriva(sg, sg * 0.62 * R, 0.15 * R, 0.24 * L, 1.45 * R, 0.22 * L, 0.08 * L, 0.2 * L, -0.38);
       });
       estabilizador(0.02 * R, 0.4 * R, 1.25 * R, 0.3 * L, 0.17 * L, 0.08 * L, 0.08 * L, 0);
       escapePopa(0, 0, 0.461 * L, 0.3 * R, 0.2 * R);
 
     } else if (arq === "topo_acorazado") {
-      // 6. TOPO · cañonera acorazada octogonal, cañones bajo la nariz, alas en X con 4 ductos octogonales y cola en H.
+      // 6. TOPO · cañonera pesada de asalto (estilo Pelican / A-10): casco blindado con aristas marcadas,
+      //    cabina tándem acorazada, cañón rotativo bajo el mentón, 4 reactores en tándem (2 en aletas delanteras
+      //    y 2 en alas principales traseras) y doble deriva inclinada.
       const f = fuselaje([
-        { z: -0.47 * L, w: 0.42 * R, ht: 0.34 * R, hb: 0.4 * R },
-        { z: -0.4 * L, w: 0.82 * R, ht: 0.6 * R, hb: 0.62 * R },
-        { z: -0.2 * L, w: 1.1 * R, ht: 0.76 * R, hb: 0.72 * R },
-        { z: 0.15 * L, w: 1.14 * R, ht: 0.76 * R, hb: 0.7 * R },
-        { z: 0.35 * L, w: 0.95 * R, ht: 0.6 * R, hb: 0.55 * R },
-        { z: 0.46 * L, w: 0.7 * R, ht: 0.44 * R, hb: 0.4 * R }
-      ], { nV: 8, fase: Math.PI / 8, facetado: true, porTramo: 16 });
+        { z: -0.52 * L, w: 0, ht: 0, hb: 0, y: -0.06 * R },
+        { z: -0.44 * L, w: 0.44 * R, ht: 0.28 * R, hb: 0.26 * R, y: -0.05 * R },
+        { z: -0.28 * L, w: 0.92 * R, ht: 0.62 * R, hb: 0.48 * R },
+        { z: -0.06 * L, w: 1.15 * R, ht: 0.72 * R, hb: 0.56 * R },
+        { z:  0.18 * L, w: 1.06 * R, ht: 0.64 * R, hb: 0.48 * R },
+        { z:  0.38 * L, w: 0.74 * R, ht: 0.46 * R, hb: 0.34 * R, y: 0.06 * R },
+        { z:  0.49 * L, w: 0.52 * R, ht: 0.34 * R, hb: 0.24 * R, y: 0.10 * R }
+      ], { nt: 3.4, nb: 3.6, nitidez: 3.5 });
+      tira(f, 0, 1.8, 5.2, 0.03); tira(f, Math.PI, 1.8, 5.2, 0.03);
+      // cabina blindada tándem integrada
       cabina([
-        { z: -0.36 * L, w: 0, ht: 0, hb: 0, y: 0.38 * R },
-        { z: -0.32 * L, w: 0.42 * R, ht: 0.3 * R, hb: 0.15 * R, y: 0.4 * R },
-        { z: -0.22 * L, w: 0.55 * R, ht: 0.42 * R, hb: 0.15 * R, y: 0.44 * R },
-        { z: -0.1 * L, w: 0.45 * R, ht: 0.3 * R, hb: 0.15 * R, y: 0.48 * R },
-        { z: -0.02 * L, w: 0, ht: 0, hb: 0, y: 0.5 * R }
+        { z: -0.40 * L, w: 0, ht: 0, hb: 0, y: 0.32 * R },
+        { z: -0.34 * L, w: 0.36 * R, ht: 0.28 * R, hb: 0.14 * R, y: 0.34 * R },
+        { z: -0.20 * L, w: 0.50 * R, ht: 0.40 * R, hb: 0.14 * R, y: 0.40 * R },
+        { z: -0.05 * L, w: 0.42 * R, ht: 0.30 * R, hb: 0.14 * R, y: 0.44 * R },
+        { z:  0.04 * L, w: 0, ht: 0, hb: 0, y: 0.46 * R }
       ], { nV: 8, facetado: true, fase: Math.PI / 8 });
-      // torreta de cañones bajo la nariz
-      const torreta = loft([{ z: -0.42 * L, w: 0.3 * R, ht: 0.2 * R, hb: 0.2 * R, y: -0.55 * R }, { z: -0.32 * L, w: 0.4 * R, ht: 0.28 * R, hb: 0.25 * R, y: -0.6 * R }, { z: -0.2 * L, w: 0.3 * R, ht: 0.22 * R, hb: 0.18 * R, y: -0.55 * R }], { nV: 8, fase: Math.PI / 8, colArriba: colOsc, colAbajo: colOsc });
-      malla(torreta, oscuroFac);
+      // cañón rotativo compacto bajo el mentón (integrado, sin caja colgante)
+      const torreta = loft([
+        { z: -0.44 * L, w: 0.22 * R, ht: 0.14 * R, hb: 0.14 * R, y: -0.34 * R },
+        { z: -0.32 * L, w: 0.30 * R, ht: 0.18 * R, hb: 0.18 * R, y: -0.40 * R },
+        { z: -0.20 * L, w: 0.20 * R, ht: 0.14 * R, hb: 0.12 * R, y: -0.36 * R }
+      ], { nV: 16, colArriba: colOsc, colAbajo: colOsc });
+      malla(torreta, oscuro);
       [-1, 1].forEach(sg => {
-        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.06 * R, 0.07 * R, 0.24 * L, 16), titanio); can.rotation.x = Math.PI / 2; can.position.set(sg * 0.16 * R, -0.62 * R, -0.5 * L); g.add(can);
-        const boca = new THREE.Mesh(new THREE.TorusGeometry(0.065 * R, 0.015 * R, 6, 16), acento); boca.position.set(sg * 0.16 * R, -0.62 * R, -0.62 * L); g.add(boca);
+        const can = new THREE.Mesh(new THREE.CylinderGeometry(0.045 * R, 0.055 * R, 0.20 * L, 16), titanio);
+        can.rotation.x = Math.PI / 2; can.position.set(sg * 0.12 * R, -0.42 * R, -0.50 * L); g.add(can);
+        const boca = new THREE.Mesh(new THREE.TorusGeometry(0.05 * R, 0.012 * R, 6, 16), acento);
+        boca.position.set(sg * 0.12 * R, -0.42 * R, -0.60 * L); g.add(boca);
       });
-      [[1, dh, true], [1, -dh, false], [-1, dh, true], [-1, -dh, false]].forEach(([sg, phi, arriba]) => {
-        const ga = new THREE.Group(); ga.rotation.z = sg * phi; g.add(ga);
-        alaConAleron(ga, sg, [{ x: 0.4 * R, z: -0.08 * L, c: 0.34 * L, t: 0.12 }, { x: sp, z: 0.04 * L, c: 0.18 * L, t: 0.09 }]);
-        motor(ga, new V(sg * sp, 0, 0.13 * L), { sg, r: rn, h: ln, lados: 40 });
-        if (arriba) punta(ga, sg * sp, 0, 0.22 * L);
+      // Disposición de cañonera en tándem (estilo Pelican): 2 aletas delanteras cortas con reactores + 2 alas altas traseras
+      [-1, 1].forEach(sg => {
+        // Aleta delantera corta con reactor basculante frontal
+        const gDel = new THREE.Group(); gDel.position.y = -0.08 * R; gDel.rotation.z = sg * -0.06; g.add(gDel);
+        superficie(gDel, sg, [{ x: 0.55 * R, z: -0.24 * L, c: 0.20 * L, t: 0.12 }, { x: 0.54 * sp, z: -0.18 * L, c: 0.13 * L, t: 0.09 }]);
+        motor(gDel, new V(sg * 0.54 * sp, 0, -0.115 * L), { sg, r: rn * 0.9, h: ln * 0.9, largo: true, lados: 40, franja: colFranja });
+        // Ala principal alta trasera con alerón y reactor basculante exterior
+        const gTra = new THREE.Group(); gTra.position.y = 0.34 * R; gTra.rotation.z = sg * dh; g.add(gTra);
+        alaConAleron(gTra, sg, [{ x: 0.45 * R, z: 0.02 * L, c: 0.34 * L, t: 0.11 }, { x: sp, z: 0.16 * L, c: 0.16 * L, t: 0.08 }]);
+        motor(gTra, new V(sg * sp, 0, 0.24 * L), { sg, r: rn, h: ln, largo: true, lados: 40, franja: colFranja });
+        punta(gTra, sg * sp, 0, 0.32 * L);
+        // Doble deriva inclinada estilo A-10 / cañonera pesada
+        deriva(sg, sg * 0.68 * R, 0.28 * R, 0.26 * L, 1.35 * R, 0.24 * L, 0.10 * L, 0.16 * L, 0.30);
       });
-      [-1, 1].forEach(sg => deriva(sg, sg * 0.82 * R, 0.2 * R, 0.24 * L, 1.05 * R, 0.24 * L, 0.13 * L, 0.1 * L, 0));
-      estabilizador(1.2 * R, 0, 1.05 * R, 0.33 * L, 0.15 * L, 0.13 * L, 0.03 * L, 0);
-      escapePopa(0, 0, 0.461 * L, 0.44 * R, 0.26 * R);
+      estabilizador(0.18 * R, 0.4 * R, 1.5 * R, 0.34 * L, 0.16 * L, 0.09 * L, 0.08 * L, 0);
+      escapePopa(0, 0.10 * R, 0.491 * L, 0.34 * R, 0.18 * R);
+
+    } else if (arq === "b2_espectro") {
+      // 8. ESPECTRO · bombardero furtivo ala volante estilo B-2 Spirit:
+      //    sin derivas verticales, borde de ataque en flecha continua, borde de salida en dientes de sierra (W),
+      //    tomas de aire dorsales furtivas y propulsores gemelos empotrados en el lomo trasero.
+      const f = fuselaje([
+        { z: -0.50 * L, w: 0, ht: 0, hb: 0, y: -0.02 * R },
+        { z: -0.40 * L, w: 0.52 * R, ht: 0.24 * R, hb: 0.12 * R, y: -0.01 * R },
+        { z: -0.22 * L, w: 1.05 * R, ht: 0.48 * R, hb: 0.16 * R },
+        { z:  0.02 * L, w: 1.38 * R, ht: 0.52 * R, hb: 0.18 * R },
+        { z:  0.26 * L, w: 1.12 * R, ht: 0.34 * R, hb: 0.14 * R },
+        { z:  0.46 * L, w: 0.48 * R, ht: 0.14 * R, hb: 0.08 * R },
+        { z:  0.54 * L, w: 0, ht: 0, hb: 0 }
+      ], { nt: 3.4, nb: 3.8, nitidez: 3.6 });
+      // cabina furtiva en rasante integrada en el pico delantero (estilo B-2)
+      cabina([
+        { z: -0.37 * L, w: 0, ht: 0, hb: 0, y: 0.20 * R },
+        { z: -0.30 * L, w: 0.38 * R, ht: 0.20 * R, hb: 0.08 * R, y: 0.22 * R },
+        { z: -0.18 * L, w: 0.50 * R, ht: 0.24 * R, hb: 0.08 * R, y: 0.28 * R },
+        { z: -0.06 * L, w: 0.36 * R, ht: 0.16 * R, hb: 0.06 * R, y: 0.30 * R },
+        { z:  0.03 * L, w: 0, ht: 0, hb: 0, y: 0.30 * R }
+      ], { nV: 8, facetado: true, fase: Math.PI / 8 });
+      // ala volante en flecha continua con el borde de salida en dientes de sierra (W) característico del B-2
+      [-1, 1].forEach(sg => {
+        const secsB2 = [
+          { x: 0.10 * sp, z: -0.42 * L, c: 0.90 * L, t: 0.085, y: 0.01 * R },
+          { x: 0.34 * sp, z: -0.18 * L, c: 0.52 * L, t: 0.075, y: 0.0 },
+          { x: 0.56 * sp, z:  0.04 * L, c: 0.56 * L, t: 0.065, y: -0.01 * R },
+          { x: 0.80 * sp, z:  0.28 * L, c: 0.26 * L, t: 0.055, y: -0.02 * R },
+          { x: sp,        z:  0.48 * L, c: 0.20 * L, t: 0.045, y: -0.02 * R }
+        ];
+        alaConAleron(g, sg, secsB2, { sA: 0.52, sB: 0.92 });
+        punta(g, sg * sp, -0.02 * R, 0.66 * L);
+        // toma de aire dorsal furtiva en S a cada lado de la cabina
+        const gToma = loft([
+          { z: -0.20 * L, w: 0.24 * R, ht: 0.22 * R, hb: 0.08 * R, x: sg * 0.92 * R, y: 0.24 * R, nt: 3.6, nb: 3.6 },
+          { z: -0.02 * L, w: 0.30 * R, ht: 0.28 * R, hb: 0.10 * R, x: sg * 1.02 * R, y: 0.26 * R, nt: 3.6, nb: 3.6 },
+          { z:  0.20 * L, w: 0.26 * R, ht: 0.22 * R, hb: 0.08 * R, x: sg * 0.98 * R, y: 0.20 * R, nt: 3.6, nb: 3.6 },
+          { z:  0.34 * L, w: 0.18 * R, ht: 0.12 * R, hb: 0.06 * R, x: sg * 0.92 * R, y: 0.12 * R, nt: 3.6, nb: 3.6 }
+        ], dosTonos);
+        malla(gToma, piel);
+        // boca oscura de la toma dorsal
+        const bocaD = new THREE.Mesh(new THREE.BoxGeometry(0.42 * R, 0.24 * R, 0.02 * L), carbono);
+        bocaD.position.set(sg * 0.92 * R, 0.28 * R, -0.201 * L); bocaD.rotation.y = sg * 0.22; g.add(bocaD);
+        // par de propulsores traseros empotrados sobre el borde de salida (4 motores en 2 parejas, como el B-2)
+        toberaTrasera(sg * 0.82 * R, 0.14 * R, 0.32 * L, 0.21 * R, 0.055 * L);
+        toberaTrasera(sg * 1.18 * R, 0.12 * R, 0.36 * L, 0.19 * R, 0.052 * L);
+        // 2 propulsores VTOL pequeños y a ras en la barriga (apenas sobresalen; se apagan al pasar a vuelo en ala)
+        const gV = new THREE.Group(); gV.position.set(sg * 0.56 * R, -0.15 * R, 0.02 * L); g.add(gV);
+        const rV = 0.24 * R, lenV = 0.022 * L;
+        const matV = new THREE.MeshStandardMaterial({ color: 0x202731, metalness: 0.9, roughness: 0.28, envMapIntensity: 1.5, side: THREE.DoubleSide });
+        const perfV = [[rV * 1.15, 0], [rV * 1.05, -lenV * 0.5], [rV * 0.88, -lenV], [rV * 0.78, -lenV], [rV * 0.82, -lenV * 0.25], [0, -lenV * 0.2]].map(([a, b]) => new THREE.Vector2(a, b));
+        gV.add(new THREE.Mesh(new THREE.LatheGeometry(perfV, 24), matV));
+        const discoV = new THREE.Mesh(new THREE.CircleGeometry(rV * 0.72, 20), new THREE.MeshBasicMaterial({ color: 0x38b6ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        discoV.rotation.x = Math.PI / 2; discoV.position.y = -lenV * 0.82; gV.add(discoV);
+        crearLlama(gV, rV * 0.9, -lenV, true);
+        const glV = TH.glow("#3ea8ff", rV * 2.2); glV.position.y = -lenV - rV * 0.3; glV.userData.apaga = true; gV.add(glV); motores.push(glV);
+        const salV = new THREE.Object3D(); salV.position.y = -lenV - 0.01; gV.add(salV);
+        ductos.push({ piv: gV, rotor: new THREE.Group(), disco: discoV, salida: salV, inclina: false, apagaEnAla: true, sinEstela: true, op: [0.18, 0.55] });
+      });
 
     } else {
       // 7. TITÁN · ala integrada (cuerpo sustentador), 2 megaturbinas basculantes y triple deriva.
@@ -696,7 +974,8 @@ TH.NaveModelo = (function () {
       const est = TH.glow(0xffffff, rE * 14); est.position.copy(lenteE.position); g.add(est); luces.push({ gl: est, tipo: "estrobo" });
     }
 
-    pintar(g, [piel, pielFacetada], esq.patron, { L, R, sp, colCasco, colOsc, colFranja, colAcento: new THREE.Color(m.color_acento) });
+    hornearPintura(g, [piel, pielFacetada]);
+    pinturaShader([piel, pielFacetada], esq.patron, { L, R, sp, colOsc, colFranja, colAcento: new THREE.Color(m.color_acento) });
 
     return {
       raiz, cuerpo: g, ductos, luces, motores, llamas, puntas,

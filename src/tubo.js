@@ -501,15 +501,16 @@ TH.Tubo = (function () {
       m.castShadow = m.receiveShadow = true; grupo.add(m);
     }
 
-    // Zona 4: cristales gigantes que brillan junto al camino
-    const geoC = new THREE.OctahedronGeometry(1, 0), nC = Math.round(L4 / 7), imC = new THREE.InstancedMesh(geoC, matCris, nC); let kC = 0;
+    // Zona 4: agujas minerales orgánicas (roca suavizada con brillo mineral sutil, sin pirámides facetadas)
+    const geoMin = rocaGeo(61, { color: AB.color_roca, detalle: 3, crateres: 2 });
+    const nC = Math.round(L4 / 12), imC = new THREE.InstancedMesh(geoMin, matCris, nC); let kC = 0;
     for (let k = 0; k < nC; k++) {
-      const q = puntoCostado(main, ds, rnd, 3 * L4, 4 * L4 - 40, 12, 70), y = y0(q.p.x, q.p.z); if (Math.abs(y) > 5000) continue;
-      const sc = 1.2 + rnd() * 3, alto = 2.5 + rnd() * 4;
-      dummy.position.set(q.p.x, y + sc * alto * 0.35, q.p.z); dummy.rotation.set((rnd() - 0.5) * 0.6, rnd() * 6.28, (rnd() - 0.5) * 0.6);
+      const q = puntoCostado(main, ds, rnd, 3 * L4, 4 * L4 - 40, 14, 72), y = y0(q.p.x, q.p.z); if (Math.abs(y) > 5000) continue;
+      const sc = 1.6 + rnd() * 3.0, alto = 2.0 + rnd() * 3.4;
+      dummy.position.set(q.p.x, y + sc * alto * 0.32, q.p.z); dummy.rotation.set((rnd() - 0.5) * 0.35, rnd() * 6.28, (rnd() - 0.5) * 0.35);
       dummy.scale.set(sc, sc * alto, sc); dummy.updateMatrix(); imC.setMatrixAt(kC++, dummy.matrix);
     }
-    imC.count = kC; grupo.add(imC);
+    imC.count = kC; imC.castShadow = imC.receiveShadow = true; grupo.add(imC);
   }
 
   // Espacio, zona 3: cementerio de naves (cascos partidos, anillos rotos, vigas y luces de emergencia que parpadean)
@@ -694,23 +695,22 @@ TH.Tubo = (function () {
         im.count = puestos; grupo.add(im);
       };
 
-      const matRoca = new THREE.MeshStandardMaterial({ color: AB.color_roca, roughness: 0.88, flatShading: true });
       const matRocaD = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, metalness: 0.04, bumpMap: texturaTerreno(), bumpScale: 0.35 });
       const matCris = new THREE.MeshStandardMaterial({
-        color: AB.color_cristal, emissive: AB.color_cristal, emissiveIntensity: ab.modo === "caverna" ? 0.85 : 0.48,
-        roughness: 0.22, metalness: 0.65, flatShading: true
+        color: 0xffffff, vertexColors: true, emissive: AB.color_cristal, emissiveIntensity: ab.modo === "caverna" ? 0.38 : 0.22,
+        roughness: 0.52, metalness: 0.25, bumpMap: texturaTerreno(), bumpScale: 0.3
       });
       const fL = escalaLargo(tubo), nRocas = Math.round((T.rocas_cantidad || 0) * fL);
       for (let v = 0; v < 4; v++) poblar(Math.round(nRocas / 4), rocaGeo(v + 1, { color: AB.color_roca, detalle: 3, crateres: 3 }), matRocaD, 0.5, 1.3, 1.0, 5.0, false);
-      // cristales sueltos en el suelo (se veían como pirámides amarillas): solo en las cavernas
-      if (ab.modo === "caverna") poblar(Math.round((T.cristales_cantidad || 0) * fL), new THREE.OctahedronGeometry(1, 0), matCris, 1.8, 4.2, 0.8, 2.8, false);
+      // formaciones minerales orgánicas en cavernas (sin pirámides ni conos facetados)
+      if (ab.modo === "caverna") poblar(Math.round((T.cristales_cantidad || 0) * fL * 0.65), rocaGeo(71, { color: AB.color_roca, detalle: 3, crateres: 2 }), matCris, 1.6, 3.6, 1.2, 3.0, false);
 
       decoradoZonasSuelo(tubo, grupo, ab, AB, mu, main, matRocaD, matCris, rnD);
 
       if (ab.modo === "caverna") {
-        // Estalactitas gigantes colgando de la bóveda subterránea y cristales bioluminiscentes en el techo
-        poblar(Math.round((T.estalactitas_cantidad || 220) * fL), new THREE.ConeGeometry(0.85, 2.4, 6), matRoca, 2.2, 5.8, 1.4, 3.6, true);
-        poblar(90, new THREE.OctahedronGeometry(0.9, 0), matCris, 1.6, 3.2, 0.9, 2.0, true);
+        // Estalactitas orgánicas colgando de la bóveda subterránea y formaciones minerales suaves en el techo
+        poblar(Math.round((T.estalactitas_cantidad || 220) * fL * 0.75), rocaGeo(73, { color: AB.color_roca, detalle: 3, crateres: 2 }), matRocaD, 1.8, 4.6, 1.4, 3.4, true);
+        poblar(65, rocaGeo(79, { color: AB.color_roca, detalle: 3, crateres: 1 }), matCris, 1.4, 2.8, 1.1, 2.2, true);
       }
     } else {
       // Espacio profundo: asteroides colisionables + nube de asteroides lejanos en 360°

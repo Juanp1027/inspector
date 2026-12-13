@@ -14,6 +14,7 @@
   let tubo = null, H = null, mod = null, s = null, cn = null, J = null;
   let modHangar = null, hangarYaw = 0.56, hangarPitch = 0.2, hangarZoom = 1.0, arrastrandoHangar = false, prevRX = 0, prevRY = 0;
   let estado = "menu", acc = 0, last = 0, cadT = 0, danoT = 0, hitT = 0, tMenu = 0, alertaT = 0, colaT = 0, tPausa = 0, corredorT = -99;
+  let sacudida = 0, hitstopT = 0, cadenaExp = [], humoT = 0, tapA = -9, tapD = -9;
   let bloqueado = false, padVisto = false, firmaUI = "", puntosVis = 0, popups = [], mundoPartida = "";
 
   const sel = {
@@ -208,18 +209,7 @@
 
   function ganar(pts) {
     J.puntos += pts; if (pts <= 0) return;
-    const AR = C.armas, PO = AR.poderes, antes = J.poder, et = TH.Entrada.etiquetas();
-    J.poder = Math.min(PO.carga_max, J.poder + pts / PO.puntos_por_unidad);
-    [
-      ["escudo", et.escudo[0]],
-      ["sobrecarga", et.sobre[0]],
-      ["hipervelocidad", et.hiper[0]]
-    ].forEach(([k, btn]) => {
-      if (antes < PO[k].costo && J.poder >= PO[k].costo) {
-        flash(`[${btn}] ${PO[k].nombre.toUpperCase()} LISTO`, PO[k].color);
-        TH.Sonido.fijado(3);
-      }
-    });
+    const AR = C.armas, et = TH.Entrada.etiquetas();
     const mg = AR.misiles.guiado;
     J.acumMisil += pts;
     while (J.acumMisil >= mg.puntos_por_recarga) {
@@ -231,7 +221,7 @@
   function elegirBlanco(o, dir, semi, alcance, excluir) {
     let mejor = null, mc = Math.cos(semi * D);
     for (const h of H.lista) {
-      if (h.destruido || (excluir && excluir.includes(h))) continue;
+      if (h.destruido || !h.malla.visible || (excluir && excluir.includes(h))) continue;
       _bv.subVectors(h.centro, o); const d = _bv.length(); if (d > alcance || d < 0.4) continue;
       const c = _bv.dot(dir) / d; if (c < mc) continue;
       if (TH.Tubo.rayo(tubo, o, _bv.divideScalar(d), d, s.est) < d - 1.2) continue;
@@ -326,7 +316,7 @@
     puntosVis = 0; popups = []; hitT = 0;
     s.escudoT = 0; s.sobreT = 0; s.hiperT = 0; s.blanco = null; s.apuntandoLT = false; corredorT = -99;
     mod.escudo.visible = false;
-    TH.Efectos.limpiar(fx); acc = 0; cadT = 0; danoT = 0; s.camPos = null; camEst.h = [];
+    TH.Efectos.limpiar(fx); acc = 0; cadT = 0; danoT = 0; sacudida = 0; hitstopT = 0; cadenaExp = []; humoT = 0; tapA = -9; tapD = -9; s.camPos = null; camEst.h = [];
     estado = "jugando"; mostrar(null); tPausa = performance.now(); TH.Plataforma.evento("inicio");
     flash(`SECTOR 0${mu.nivel} // ${mu.nombre.toUpperCase()}`, mu.color_guia);
   }
@@ -365,6 +355,35 @@
     if (inp.ev.has("camara")) {
       sel.cam = sel.cam === "fpv" ? "tercera" : "fpv"; guardarLS("th_cam", sel.cam); s.camPos = null;
       flash(sel.cam === "fpv" ? "VISTA CABINA FPV" : "VISTA 3ª PERSONA");
+    }
+
+    // Micro-hitstop cinematográfico al destruir naves pesadas o jefes
+    if (hitstopT > 0) { hitstopT = Math.max(0, hitstopT - dt); dt *= 0.14; }
+
+    // Explosiones en cadena (jefes finales al caer)
+    for (let i = cadenaExp.length - 1; i >= 0; i--) {
+      const ce = cadenaExp[i]; ce.t -= dt;
+      if (ce.t <= 0) {
+        TH.Efectos.explosion(fx, ce.p, ce.r, ce.col);
+        TH.Sonido.explosion();
+        sacudida = Math.min(1.25, sacudida + 0.55);
+        cadenaExp.splice(i, 1);
+      }
+    }
+
+    // Tonel / esquiva rápida (doble toque A o D): impulso lateral + giro 360° + desvía láser enemigo
+    s.tonelT = Math.max(0, (s.tonelT || 0) - dt);
+    s.tonelCd = Math.max(0, (s.tonelCd || 0) - dt);
+    const ahoraS = performance.now() * 0.001;
+    let dirTonel = 0;
+    if (inp.ev.has("izquierda")) { if (ahoraS - tapA < 0.28) dirTonel = -1; tapA = ahoraS; }
+    if (inp.ev.has("derecha")) { if (ahoraS - tapD < 0.28) dirTonel = 1; tapD = ahoraS; }
+    if (dirTonel && s.tonelCd <= 0 && s.hiperT <= 0 && s.E > 0) {
+      s.tonelT = 0.44; s.tonelDir = dirTonel; s.tonelCd = 0.72;
+      s.v.addScaledVector(TH.derecha(s.headYaw, _rt), dirTonel * 13.5);
+      TH.Sonido.tonel(); TH.Entrada.vibrar(0.25, 0.4, 80);
+      TH.Efectos.chispas(fx, s.p, cn.modelo.color_estela, 16, 5.5, 0.34);
+      sacudida = Math.max(sacudida, 0.2);
     }
 
     const sensApuntando = inp.escanear ? 0.72 : 1.0;
@@ -418,18 +437,7 @@
       }
       if (s.hiperT <= 0) { s.hiperT = 0; s.v.setLength(Math.min(s.v.length(), TH.Nave.velMax(cn) * 0.85)); }
     }
-    [["escudo", "escudoT", et.escudo[0]], ["sobrecarga", "sobreT", et.sobre[0]], ["hipervelocidad", "hiperT", et.hiper[0]]].forEach(([k, campo, tecla]) => {
-      if (!inp.ev.has(k)) return;
-      const pc = PO[k];
-      if (s[campo] > 0 || J.poder < pc.costo) {
-        TH.Sonido.negado();
-        flash(s[campo] > 0 ? `${pc.nombre.toUpperCase()} EN CURSO` : `CARGA INSUFICIENTE PARA [${tecla}] ${pc.nombre.toUpperCase()}`, "#ffb347");
-        return;
-      }
-      J.poder -= pc.costo; s[campo] = pc.duracion_s;
-      TH.Sonido[k](); TH.Entrada.vibrar(0.45, 0.7, 150);
-      flash(`${pc.nombre.toUpperCase()} ACTIVADO`, pc.color);
-    });
+    // Los poderes se activan automáticamente al cogerlos flotando en el mapa (sin teclas extra)
     mod.escudo.visible = s.escudoT > 0;
     if (mod.escudo.visible) {
       mod.escudo.rotation.y += dt * 1.8;
@@ -473,6 +481,9 @@
       if (disparadas) {
         J.disparos++; s.E -= A.energia_disparo_Wh;
         TH.Sonido.disparo(J.nivelArma); TH.Entrada.vibrar(0.04, 0.1, 24);
+        TH.Efectos.destello(fx, _o, col, 0.85, 0.075);
+        TH.Efectos.chispas(fx, _o, col, 3, 2.8, 0.13, dirBase);
+        sacudida = Math.max(sacudida, 0.055);
         cadT = 1 / (A.cadencia_disparos_s * (sobre ? PO.sobrecarga.factor_cadencia : 1));
       }
     }
@@ -486,10 +497,13 @@
     if (evH.golpesPlasma > 0) {
       if (s.escudoT > 0 || s.hiperT > 0) {
         TH.Sonido.impacto(); flash("ESCUDO BLOQUEÓ IMPACTO", PO.escudo.color);
+      } else if (s.tonelT > 0) {
+        TH.Sonido.impacto(); TH.Efectos.chispas(fx, s.p, "#00f5d4", 20, 7, 0.35);
+        popup3D(s.p, "DESVIADO", "#00f5d4");
       } else {
         const dWh = C.hallazgos.disparo_enemigo.dano_Wh * evH.golpesPlasma * TH.Ajustes.dif().dano;
         s.E -= dWh; J.golpe = { t: 1.0, pct: dWh / s.Emax * 100 };
-        danoT = Math.min(1, danoT + 0.55); J.toques++;
+        danoT = Math.min(1, danoT + 0.55); sacudida = Math.min(1.2, sacudida + 0.55); J.toques++;
         if (J.nivelArma > 1) { J.nivelArma--; flash("IMPACTO // CAÑÓN BAJÓ DE NIVEL", "#ff3d71"); }
         TH.Sonido.pared(3); TH.Entrada.vibrar(0.7, 0.85, 130);
       }
@@ -511,12 +525,60 @@
       }
     }
 
+    if (evH.poderesRecogidos && evH.poderesRecogidos.length) {
+      evH.poderesRecogidos.forEach(po => {
+        TH.Efectos.chispas(fx, po.p, po.col, 24, 9, 0.5);
+        TH.Entrada.vibrar(0.35, 0.6, 130);
+        if (po.tipo === "escudo") {
+          s.escudoT = Math.max(s.escudoT, PO.escudo.duracion_s);
+          TH.Sonido.escudo(); flash("ESCUDO ACTIVADO", PO.escudo.color); popup3D(po.p, "ESCUDO", PO.escudo.color);
+        } else if (po.tipo === "sobrecarga") {
+          s.sobreT = Math.max(s.sobreT, PO.sobrecarga.duracion_s);
+          TH.Sonido.sobrecarga(); flash("ATAQUE ×2 ACTIVADO", PO.sobrecarga.color); popup3D(po.p, "ATAQUE ×2", PO.sobrecarga.color);
+        } else if (po.tipo === "hipervelocidad") {
+          s.hiperT = Math.max(s.hiperT, PO.hipervelocidad.duracion_s);
+          TH.Sonido.hiper(); flash("HIPER-TURBO ACTIVADO", PO.hipervelocidad.color); popup3D(po.p, "HIPER-TURBO", PO.hipervelocidad.color);
+        } else if (po.tipo === "reparar") {
+          s.E = Math.min(s.Emax, s.E + s.Emax * 0.35);
+          TH.Sonido.celda(); flash("CASCO REPARADO +35%", po.col); popup3D(po.p, "+35% CASCO", po.col);
+        } else if (po.tipo === "misiles") {
+          const mc = C.armas.misiles.guiado;
+          J.misiles = Math.min(mc.maximo, J.misiles + 2);
+          TH.Sonido.mejora(); flash("MISILES +2", mc.color); popup3D(po.p, "+2 MISILES", mc.color);
+        } else if (po.tipo === "arma") {
+          TH.Sonido.mejora();
+          if (J.nivelArma < C.armas.niveles_canon.length) {
+            J.nivelArma++;
+            flash(`CAÑÓN MEJORADO // ${C.armas.niveles_canon[J.nivelArma - 1].nombre}`, "#ffe14a");
+            popup3D(po.p, C.armas.niveles_canon[J.nivelArma - 1].nombre, "#ffe14a");
+          } else {
+            ganar(500); J.misiles = Math.min(C.armas.misiles.guiado.maximo, J.misiles + 1);
+            flash("CAÑÓN AL MÁXIMO +500 PTS", "#ffe14a"); popup3D(po.p, "+500 PTS", "#ffe14a");
+          }
+        }
+      });
+    }
+
+    if (evH.jefeFase2) {
+      TH.Sonido.alerta(); TH.Efectos.onda(fx, evH.jefeFase2.p, s.q.tan, evH.jefeFase2.col, 14, 0.7);
+      flash(`FASE 2 // ${evH.jefeFase2.nombre.toUpperCase()} EN SOBRECARGA`, evH.jefeFase2.col);
+    }
+
     if (tubo.portalMat) tubo.portalMat.color.setHex((!H.jefe || H.jefe.destruido) ? 0x00f5d4 : 0xff3d71);
 
     const emp = s.T / (cn.empuje_peso * cn.masa_kg * C.fisicas.gravedad_m_s2) * (TH.Entorno && TH.Entorno.vacio ? 2.2 : 1); // sin gravedad el empuje es menor: se escala para el sonido
     TH.Sonido.rotor(TH.clamp(emp, 0, 1), s.E > 0, cn.sonido, s.w || 0);
     alertaT -= dt;
     if (s.E / s.Emax * 100 < C.sonido.alerta_bateria_porciento && alertaT <= 0) { TH.Sonido.alerta(); alertaT = 1; }
+    // Humo y chispas visibles del casco cuando la integridad baja del 35%
+    if (s.E > 0 && s.E / s.Emax < 0.35) {
+      humoT -= dt;
+      if (humoT <= 0) {
+        humoT = 0.055;
+        _w.copy(s.p).addScaledVector(_aim, -0.35 * cn.modelo.escala);
+        TH.Efectos.chispas(fx, _w, Math.random() < 0.55 ? "#ff7828" : "#8894a8", 3, 2.2, 0.42);
+      }
+    }
     danoT = Math.max(0, danoT - dt * 2.2); msg.t -= dt;
     if (J.golpe) J.golpe.t -= dt;
     popups.forEach(p => { p.t -= dt; }); popups = popups.filter(p => p.t > 0);
@@ -581,7 +643,7 @@
     s.w = 1; s.L = cn.masa_kg * C.fisicas.gravedad_m_s2; s.T = cn.empuje_peso * s.L; s.P = cn.potencia_auxiliar_W;
     TH.Tubo.consulta(tubo, s.p, s.est, s.q);
     const rc = cn.radio_choque_m; if (s.q.clear < rc) s.p.addScaledVector(s.q.nOut, -(rc - s.q.clear));
-    for (const hh of H.lista) if (!hh.destruido && !hh.esJefe && hh.centro.distanceTo(s.p) < HP.radio_arrasa_m + hh.rImpacto + rc) acierto(hh, 99, hh.centro);
+    for (const hh of H.lista) if (!hh.destruido && hh.malla.visible && !hh.esJefe && hh.centro.distanceTo(s.p) < HP.radio_arrasa_m + hh.rImpacto + rc) acierto(hh, 99, hh.centro);
   }
 
   function toque(vn, p) {
@@ -611,6 +673,17 @@
       guiar(b, b.blanco, b.guiadoFuerte ? FJ.giro_disparo_apuntando_grados_s : FJ.giro_libre_grados_s, h);
       b.p.addScaledVector(b.v, h); b.vida -= h;
       let hit = TH.Hallazgos.impacto(H, b.p, 0.12), muere = b.vida <= 0;
+      // Dispararle a un poder del mapa lo atrae al instante hacia tu nave (estilo Metal Slug / Star Fox)
+      if (!hit && !muere && H.poderesMapa) {
+        for (const po of H.poderesMapa) {
+          if (po.vivo && !po.atraido && po.p.distanceTo(b.p) < 2.5) {
+            po.atraido = true; muere = true;
+            TH.Efectos.chispas(fx, po.p, po.col, 14, 6, 0.35);
+            TH.Sonido.fijado(2);
+            break;
+          }
+        }
+      }
       if (!hit && !muere) {
         const q = TH.Tubo.consulta(tubo, b.p, b.est, balaQ);
         if (q.clear < 0) {
@@ -650,16 +723,17 @@
   }
   function explotar(m) {
     const mc = m.cfg; m.vivo = false; m.m.visible = false;
-    TH.Efectos.chispas(fx, m.p, mc.color, 65, 6, 0.72);
-    TH.Efectos.onda(fx, m.p, null, mc.color, mc.radio_explosion_m * 1.6, 0.42);
-    TH.Efectos.destello(fx, m.p, mc.color, mc.radio_explosion_m * 2.4, 0.38);
+    TH.Efectos.explosion(fx, m.p, Math.max(2.8, mc.radio_explosion_m * 0.85), mc.color);
+    sacudida = Math.min(1.2, sacudida + 0.52);
     TH.Sonido.explosion(); TH.Entrada.vibrar(0.65, 0.85, 150);
-    for (const h of H.lista) if (!h.destruido && h.centro.distanceTo(m.p) < mc.radio_explosion_m + h.rImpacto) acierto(h, mc.dano, h.centro);
+    for (const h of H.lista) if (!h.destruido && h.malla.visible && h.centro.distanceTo(m.p) < mc.radio_explosion_m + h.rImpacto) acierto(h, mc.dano, h.centro);
   }
 
   // Eliminaciones limpias y directas (sin jerga de "escuadrón")
   function acierto(hh, dano, p) {
-    TH.Sonido.impacto(); TH.Efectos.chispas(fx, p, hh.cfg.color, 14, 3, 0.34, hh.n);
+    TH.Sonido.impacto();
+    TH.Efectos.destello(fx, p, "#ffcf70", 0.95, 0.09);
+    TH.Efectos.chispas(fx, p, hh.cfg.color, 18, 4.2, 0.34, hh.n);
     if (TH.Hallazgos.danar(H, hh, dano)) {
       const P = C.puntaje;
       J.racha = J.tiempo - J.tUltimo < P.racha_ventana_s ? Math.min(P.racha_max, J.racha + P.racha_paso) : 1;
@@ -667,13 +741,18 @@
       const pts = Math.round(TH.Hallazgos.puntos(hh) * J.racha * multZona());
       ganar(pts); J.base += pts; J.eliminados++;
 
-      TH.Efectos.chispas(fx, hh.centro, hh.cfg.color, hh.esJefe ? 140 : 65, hh.esJefe ? 8 : 5, 0.85, hh.n);
-      TH.Efectos.onda(fx, hh.centro, hh.n, hh.cfg.color, hh.esJefe ? 5.5 : 2.2, hh.esJefe ? 0.65 : 0.4);
-      TH.Efectos.escombros(fx, hh.centro, hh.cfg.color, hh.esJefe ? 18 : 6, 5.5, hh.n);
-      TH.Efectos.destello(fx, hh.centro, hh.cfg.color, hh.esJefe ? 5.5 : 2.5, 0.45);
-      TH.Sonido.destruido(J.racha); TH.Entrada.vibrar(hh.esJefe ? 0.9 : 0.32, 0.6, hh.esJefe ? 260 : 90);
+      const radioExp = hh.esJefe ? 6.4 : (hh.tipo === "acorazado" ? 4.2 : 2.6);
+      TH.Efectos.explosion(fx, hh.centro, radioExp, hh.cfg.color, hh.n);
+      sacudida = Math.min(1.25, sacudida + (hh.esJefe ? 0.95 : (hh.tipo === "acorazado" ? 0.48 : 0.26)));
+      hitstopT = Math.max(hitstopT, hh.esJefe ? 0.085 : (hh.tipo === "acorazado" ? 0.042 : 0.022));
+      if (hh.esJefe) TH.Sonido.explosion(); else TH.Sonido.destruido(J.racha);
+      TH.Entrada.vibrar(hh.esJefe ? 0.95 : 0.36, 0.65, hh.esJefe ? 280 : 95);
 
       if (hh.esJefe) {
+        for (let k = 0; k < 4; k++) {
+          const off = new V((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4.5, (Math.random() - 0.5) * 6);
+          cadenaExp.push({ t: 0.16 + k * 0.18, p: hh.centro.clone().add(off), r: 4.5 + k * 0.9, col: hh.cfg.color });
+        }
         flash("GUARDIÁN DESTRUIDO // CRUZA EL PORTAL", "#00f5d4");
         popup3D(hh.centro, `+${pts}`, "#ffe14a");
       } else if (hh.grupo && hh.grupo.vivos === 0) {
@@ -759,8 +838,14 @@
         if (!s.camPos) s.camPos = want.clone(); else s.camPos.lerp(want, Math.min(1, dt / K.suavizado_s));
         cam.position.copy(s.camPos); cam.up.set(0, 1, 0); cam.lookAt(_t.copy(s.rp).addScaledVector(_aim, K.mirar_adelante_m));
       }
+      sacudida = Math.max(0, sacudida - dt * 2.5);
       if (kVel > 0.55 && estado === "jugando") cam.position.add(_t.set(Math.random() - 0.5, Math.random() - 0.5, 0).multiplyScalar((VE.vibracion_m || 0.012) * (kVel - 0.55)));
       if (danoT > 0) cam.position.add(_t.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(2 * C.camara.sacudida_golpe_m * danoT));
+      if (sacudida > 0.01 && estado === "jugando") {
+        const sh = sacudida * sacudida * 0.42;
+        cam.position.add(_t.set((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 1.4).multiplyScalar(sh));
+        cam.rotation.z += (Math.random() - 0.5) * 0.045 * sacudida * sacudida;
+      }
       luzFoco.position.copy(s.rp).addScaledVector(_aim, 0.3); luzFoco.target.position.copy(s.rp).addScaledVector(_aim, 16);
       luzPunto.position.copy(s.rp); luzPunto.position.y += 0.4;
       const LZ = C.camara.luces_nave || {};
@@ -778,13 +863,13 @@
       luzSol.target.updateMatrixWorld();
     }
 
-    const colPolvo = tubo && tubo.mundo ? tubo.mundo.color_guia : "#00f5d4";
+    const colPolvo = tubo && tubo.mundo && tubo.mundo.abierto ? (tubo.mundo.abierto.sol_color || tubo.mundo.color_niebla) : "#d8d0c8";
     if (estado !== "pausa") TH.Efectos.actualizar(fx, dt, cam.position, s ? s.v.length() : 4, colPolvo);
     if (!fx.lineas) TH.Efectos.crearLineas(fx, scene);
     const kLin = (s && estado === "jugando") ? kVel : 0;
-    TH.Efectos.velocidad(fx, cam.position, s ? s.v : _t.set(0, 0, 1), kLin, colPolvo);
+    TH.Efectos.velocidad(fx, cam.position, s ? s.v : _t.set(0, 0, 1), kLin, colPolvo, !!(s && s.hiperT > 0));
     fx.balas.forEach(b => { if (b.vivo) { b.m.position.copy(b.p); b.m.lookAt(_t.copy(b.p).add(b.v)); } });
-    fx.misiles.forEach(b => { if (b.vivo) { mLook(m); } });
+    fx.misiles.forEach(m => { if (m.vivo) { mLook(m); } });
     if (tubo && tubo.cielo) tubo.cielo.position.copy(cam.position);
 
     const warp = (danoT > 0 ? danoT * 0.032 : 0) + (s && s.hiperT > 0 ? 0.024 : 0);
@@ -826,7 +911,7 @@
 
     const proy = [];
     H.lista.forEach(h => {
-      if (h.destruido) return;
+      if (h.destruido || !h.malla.visible) return;
       const d = h.centro.distanceTo(cam.position); if (d > 105) return;
       const esFij = s.apuntandoLT && s.blanco === h;
       _t.copy(h.centro).applyMatrix4(cam.matrixWorldInverse);
@@ -843,6 +928,19 @@
         proy.push({ fuera: true, ang, x: W / 2 + Math.cos(ang) * k, y: Hh / 2 + Math.sin(ang) * k, col: h.cfg.color });
       }
     });
+
+    const proyPod = [];
+    if (H.poderesMapa) {
+      H.poderesMapa.forEach(po => {
+        if (!po.vivo) return;
+        const d = po.p.distanceTo(cam.position); if (d > 115 || d < 3) return;
+        _t.copy(po.p).applyMatrix4(cam.matrixWorldInverse);
+        _pc.copy(po.p).project(cam);
+        if (_t.z < -0.5 && Math.abs(_pc.x) <= 0.98 && Math.abs(_pc.y) <= 0.98) {
+          proyPod.push({ x: (_pc.x + 1) / 2 * W, y: (1 - _pc.y) / 2 * Hh, nom: po.nom, col: po.col, d });
+        }
+      });
+    }
 
     const prox = TH.clamp(1 - (q.clear - cn.radio_choque_m) / C.fisicas.pared.aviso_pared_m, 0, 1);
     _t.copy(q.nOut).transformDirection(cam.matrixWorldInverse);
@@ -865,7 +963,7 @@
       armaCfg: C.armas.niveles_canon[Math.min(C.armas.niveles_canon.length - 1, J.nivelArma - 1)],
       etiquetas: TH.Entrada.etiquetas(), hitT, apuntandoLT: s.apuntandoLT,
       t: performance.now() / 1000, sAv: J.sMax, L: tubo.L, racha, armas, pared, golpe: J.golpe,
-      proy, mira, miraCerca, msg, dano: danoT
+      proy, proyPod, mira, miraCerca, msg, dano: danoT
     });
   }
 
@@ -991,9 +1089,7 @@
       `<span class="qb-item">${htmlBadge(et.apuntar)} Apuntar</span>`,
       `<span class="qb-item">${htmlBadge(et.disparar)} Disparar</span>`,
       `<span class="qb-item">${htmlBadge(et.misil)} Misil</span>`,
-      `<span class="qb-item">${htmlBadge(et.escudo)} Escudo</span>`,
-      `<span class="qb-item">${htmlBadge(et.sobre)} Ataque ×2</span>`,
-      `<span class="qb-item">${htmlBadge(et.hiper)} Hiper-Turbo</span>`
+      `<span class="qb-item">Poderes: cógelos al vuelo</span>`
     ].join("");
 
     $("wrapTagJugar").innerHTML = htmlBadge(et.aceptar);

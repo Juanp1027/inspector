@@ -25,5 +25,5 @@ CONFIG.puntaje = {
 // Progreso: estrellas acumuladas (entre todos los sectores) que pide cada nave para desbloquearse.
 // Los sectores se abren en orden al completar el anterior.
 CONFIG.progreso = {
-  estrellas_nave: { vortice: 0, condor: 0, rayo: 0, aguja: 3, halcon: 6, topo: 9, titan: 12 }
+  estrellas_nave: { vortice: 0, condor: 0, rayo: 0, espectro: 0, aguja: 3, halcon: 6, topo: 9, titan: 12 }
 };

@@ -372,7 +372,7 @@ TH.Sonido = (function () {
     o.start(t); o.stop(t + dur + 0.02);
   }
 
-  let disparoN = 0;
+  let disparoN = 0, curvaExp = null;
   function ruidoTech(dur, vol, tipo, f, q, cuando) {
     if (!ctx) return;
     const t = ctx.currentTime + (cuando || 0);
@@ -383,37 +383,130 @@ TH.Sonido = (function () {
     s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
   }
 
+  // Ruido con barrido exponencial de filtro (fuego, explosiones, cohetes, estelas aerodinámicas)
+  function ruidoBarrido(dur, vol, tipo, f0, f1, q, cuando, conEco) {
+    if (!ctx || !ruidoBuf) return;
+    const t = ctx.currentTime + (cuando || 0);
+    const s = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = ruidoBuf;
+    fl.type = tipo || "lowpass";
+    fl.frequency.setValueAtTime(Math.max(30, f0), t);
+    fl.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+    fl.Q.value = q || 1.1;
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vol, t + Math.min(0.014, dur * 0.15));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(fl); fl.connect(g); g.connect(sfxGain);
+    if (conEco && delayBus) {
+      const send = ctx.createGain(); send.gain.value = 0.22;
+      g.connect(send); send.connect(delayBus);
+    }
+    s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.03);
+  }
+
+  // Golpe sub-grave saturado (pegada física de cañón, explosiones e impactos de casco)
+  function golpeSub(f0, f1, dur, vol, drive, cuando) {
+    if (!ctx) return;
+    const t = ctx.currentTime + (cuando || 0);
+    const o = ctx.createOscillator(), ws = ctx.createWaveShaper(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(18, f1), t + dur);
+    if (!curvaExp) curvaExp = curvaSaturacion(3.8);
+    ws.curve = drive ? curvaSaturacion(drive) : curvaExp;
+    lp.type = "lowpass"; lp.frequency.setValueAtTime(Math.max(140, f0 * 3.2), t);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(70, f1 * 2.2), t + dur);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(ws); ws.connect(lp); lp.connect(g); g.connect(sfxGain);
+    o.start(t); o.stop(t + dur + 0.03);
+  }
+
+  const hiperFn = () => {
+    golpeSub(48, 190, 0.72, 0.14, 2.2);
+    ruidoBarrido(0.82, 0.13, "bandpass", 280, 2600, 1.8, 0.02, true);
+    pulsoTech(110, 440, 0.75, 0.055, "sawtooth", 0.03, 1.4);
+  };
+
   return {
     init, setTema, rotor, escaner,
-    // Disparo: golpecito corto afinado con la tónica o la quinta del tema (alterna), con caída rápida de tono;
-    // suave para que se mezcle con la música en vez de taparla.
+    // Cañón de plasma cinético: golpe grave rápido + chasquido de plasma filtrado (sin pitidos Atari)
     disparo: nv => {
-      const T = TEMAS[temaActual] || TEMAS.marte_base, raiz = (T.subNotas[0] % 12) + 72;
       disparoN = (disparoN + 1) % 4;
-      const f = midiHz(raiz + [0, 7, 12, 7][disparoN] + ((nv || 1) > 2 ? 12 : 0));
-      pulsoTech(f, f * 0.5, 0.07, 0.05, "triangle", 0, 2.5);
-      pulsoTech(f * 0.5, f * 0.25, 0.09, 0.035, "sine", 0);
+      const n = nv || 1, varF = 0.94 + disparoN * 0.04;
+      golpeSub(215 * varF, 52, 0.068, 0.085 + n * 0.012, 2.4);
+      ruidoBarrido(0.055, 0.068 + n * 0.01, "bandpass", (2750 + n * 280) * varF, 580, 2.2);
+      if (n >= 2) pulsoTech(520 * varF, 170, 0.05, 0.032, "sawtooth", 0, 2.0);
     },
-    detectado: () => { pulsoTech(659, 659, 0.12, 0.045, "sine", 0); pulsoTech(988, 988, 0.16, 0.04, "sine", 0.07); },
-    impacto: () => { pulsoTech(900, 420, 0.04, 0.04, "sine"); ruidoTech(0.04, 0.045, "bandpass", 2200, 1.6); },
-    destruido: () => { pulsoTech(130, 32, 0.32, 0.22, "sine"); ruidoTech(0.3, 0.15, "lowpass", 900, 1.2); },
-    oleada: () => { [220, 261.6, 329.6].forEach((f, i) => pulsoTech(f, f, 0.5, 0.055, "sine", i * 0.09)); },
-    pared: v => { pulsoTech(115, 30, 0.25, Math.min(0.36, 0.18 + v * 0.045), "sine"); ruidoTech(0.14, 0.13, "lowpass", 520, 1.6); },
+    detectado: () => {
+      ruidoBarrido(0.16, 0.05, "bandpass", 900, 2200, 2.5);
+      pulsoTech(330, 495, 0.14, 0.045, "triangle", 0.03, 1.8);
+    },
+    // Impacto metálico en blindaje enemigo
+    impacto: () => {
+      golpeSub(175, 58, 0.055, 0.095, 3.0);
+      ruidoBarrido(0.065, 0.09, "bandpass", 2300, 740, 1.9);
+    },
+    // Explosión cinematográfica de enemigo: sub-grave saturado + rugido de fuego + metralla
+    destruido: racha => {
+      const k = Math.min(1.25, 1 + ((racha || 1) - 1) * 0.06);
+      golpeSub(118, 23, 0.42, 0.28 * k, 4.2);
+      ruidoBarrido(0.48, 0.24 * k, "lowpass", 1350, 92, 1.1, 0.008, true);
+      ruidoBarrido(0.24, 0.14, "bandpass", 3100, 820, 1.4, 0.025);
+      ruidoBarrido(0.16, 0.08, "highpass", 2400, 1100, 0.9, 0.09);
+    },
+    oleada: () => { [220, 261.6, 329.6].forEach((f, i) => pulsoTech(f, f * 1.01, 0.42, 0.05, "triangle", i * 0.08, 1.4)); },
+    // Choque/daño en el casco propio: crujido de metal y golpe seco
+    pared: v => {
+      const k = Math.min(1.4, 0.8 + (v || 2) * 0.12);
+      golpeSub(125, 26, 0.28, Math.min(0.38, 0.22 * k), 4.6);
+      ruidoBarrido(0.22, 0.19 * k, "bandpass", 1450, 220, 1.5, 0.005);
+      ruidoBarrido(0.14, 0.11, "highpass", 1900, 900, 1.2, 0.02);
+    },
+    // Ignición de cohete con empuje de motor sólido
     misil: n => {
       const cant = Math.min(4, Math.max(1, n || 1));
-      for (let i = 0; i < cant; i++) { ruidoTech(0.3, 0.08, "bandpass", 1100 + i * 160, 1.6, i * 0.05); pulsoTech(180 + i * 30, 420 + i * 40, 0.22, 0.04, "triangle", i * 0.05, 1.2); }
+      for (let i = 0; i < cant; i++) {
+        const dt = i * 0.055;
+        golpeSub(160 + i * 18, 48, 0.18, 0.12, 3.0, dt);
+        ruidoBarrido(0.38, 0.15, "bandpass", 380 + i * 120, 2300, 1.6, dt, true);
+      }
     },
-    explosion: () => { pulsoTech(120, 24, 0.55, 0.32, "sine"); ruidoTech(0.55, 0.2, "lowpass", 560, 1.3); },
-    escudo: () => { pulsoTech(196, 392, 0.4, 0.07, "sine"); pulsoTech(294, 587, 0.42, 0.05, "sine", 0.06); },
-    sobrecarga: () => pulsoTech(147, 440, 0.32, 0.07, "triangle", 0, 1.2),
-    hipervelocidad: () => { pulsoTech(55, 440, 0.9, 0.08, "sine", 0, 1); pulsoTech(82, 660, 0.9, 0.04, "triangle", 0.05, 1); },
-    celda: () => { [440, 523.3, 659.3].forEach((f, i) => pulsoTech(f, f, 0.26, 0.045, "sine", i * 0.06)); },
-    mejora: () => { [220, 329.6, 440, 659.3].forEach((f, i) => pulsoTech(f, f, 0.34, 0.055, "sine", i * 0.07)); },
+    // Detonación pesada (misil / jefe): onda expansiva profunda + cola de fuego y escombros
+    explosion: () => {
+      golpeSub(96, 18, 0.78, 0.38, 5.2);
+      ruidoBarrido(0.88, 0.30, "lowpass", 1050, 68, 1.25, 0.01, true);
+      ruidoBarrido(0.42, 0.18, "bandpass", 2600, 480, 1.3, 0.04, true);
+      ruidoBarrido(0.28, 0.11, "bandpass", 3400, 950, 1.8, 0.14);
+    },
+    // Tonel / esquiva aerodinámica (corte de aire + quemador rápido)
+    tonel: () => {
+      golpeSub(145, 58, 0.18, 0.12, 2.2);
+      ruidoBarrido(0.22, 0.14, "bandpass", 360, 1850, 2.1, 0);
+      ruidoBarrido(0.24, 0.11, "bandpass", 1750, 420, 1.8, 0.14);
+    },
+    escudo: () => {
+      golpeSub(130, 260, 0.34, 0.09, 1.8);
+      ruidoBarrido(0.38, 0.08, "bandpass", 600, 2800, 2.6, 0.02);
+      pulsoTech(294, 587, 0.36, 0.05, "triangle", 0.04, 1.6);
+    },
+    sobrecarga: () => {
+      golpeSub(95, 290, 0.32, 0.12, 3.2);
+      ruidoBarrido(0.32, 0.10, "bandpass", 450, 2400, 2.2, 0.02);
+    },
+    hipervelocidad: hiperFn,
+    hiper: hiperFn,
+    celda: () => { [440, 523.3, 659.3].forEach((f, i) => pulsoTech(f, f, 0.24, 0.045, "triangle", i * 0.055, 1.6)); },
+    mejora: () => {
+      golpeSub(180, 360, 0.22, 0.08, 2.0);
+      [261.6, 329.6, 440, 659.3].forEach((f, i) => pulsoTech(f, f * 1.01, 0.28, 0.048, "triangle", i * 0.06, 1.5));
+    },
     orbe: () => pulsoTech(740, 988, 0.1, 0.04, "sine"),
-    rasante: () => { pulsoTech(330, 495, 0.14, 0.035, "sine"); },
-    negado: () => { pulsoTech(196, 147, 0.1, 0.05, "sine"); pulsoTech(147, 110, 0.12, 0.05, "sine", 0.08); },
-    fijado: () => { const T = TEMAS[temaActual] || TEMAS.marte_base, f = midiHz((T.subNotas[0] % 12) + 48); pulsoTech(f, f, 0.08, 0.03, "sine"); },
-    alerta: () => pulsoTech(784, 659, 0.09, 0.04, "sine"),
+    rasante: () => { ruidoBarrido(0.18, 0.08, "bandpass", 650, 2100, 2.4); },
+    negado: () => { pulsoTech(196, 147, 0.1, 0.05, "sawtooth", 0, 2.2); pulsoTech(147, 110, 0.12, 0.05, "sawtooth", 0.08, 2.2); },
+    fijado: () => { ruidoBarrido(0.06, 0.04, "bandpass", 1800, 2600, 3.2); pulsoTech(520, 660, 0.06, 0.028, "triangle"); },
+    alerta: () => pulsoTech(680, 520, 0.09, 0.045, "triangle", 0, 2.0),
     ui: () => pulsoTech(660, 700, 0.04, 0.03, "sine"),
     uiCambio: () => pulsoTech(440, 523, 0.05, 0.035, "sine"),
     meta: () => [220, 261.6, 329.6, 440, 523.3, 659.3].forEach((f, i) => pulsoTech(f, f, 0.5, 0.06, "sine", i * 0.11)),

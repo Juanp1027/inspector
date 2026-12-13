@@ -13,7 +13,7 @@ TH.Zonas = (function () {
   };
   // Enemigos que aparecen en cada zona (de menos a más difíciles) y cuántos extra por grupo
   const TIPOS = [["explorador"], ["explorador", "centinela"], ["mina", "explorador", "centinela"], ["acorazado", "mina", "centinela", "explorador"]];
-  const EXTRA_GRUPO = [0, 0, 1, 1], VIDA = [1, 1.05, 1.15, 1.25];
+  const EXTRA_GRUPO = [0, 0, 0, 1], VIDA = [1, 1.05, 1.15, 1.25];
   // Ambiente: niebla más cerrada en el cañón, teñida de cristal en la zona 3 y del color guía al final
   const AMB = [
     { niebla: 1.0, tinte: null, k: 0, luz: 1.0 },

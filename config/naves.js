@@ -26,14 +26,14 @@ CONFIG.naves = {
       esquema: { patron: "carreras", franja: "#1d5bb0" },
       escala: 0.96, largo_fuselaje_m: 0.66, ancho_fuselaje_m: 0.125,
       envergadura_ala_m: 0.56, alas_x: true, diedro_grados: 19,
-      ducto_radio_m: 0.045, ducto_alto_m: 0.11, inclinacion_ducto_max_grados: 86,
+      ducto_radio_m: 0.034, ducto_alto_m: 0.088, inclinacion_ducto_max_grados: 86,
       color_casco: "#e6edf2", color_oscuro: "#141e28", color_acento: "#00f5d4", color_estela: "#5ce6ff"
     }
   },
   condor: {
     nombre: "Cóndor",
-    rol: "Táctica · 4 toberas",
-    uso: "Ala alta en flecha negativa, cuatro toberas laterales sincronizadas por biela y cola de triple punta.",
+    rol: "Táctica · 3 toberas",
+    uso: "Ala alta en flecha, dos toberas laterales vectoriales, propulsor trasero y cola de triple punta.",
     dificultad: 2,
     masa_kg: 1.4, empuje_peso: 2.95, inclinacion_max_grados: 40,
     tau_actitud_s: 0.085, giro_actitud_max_grados_s: 390, tau_motor_s: 0.065, tau_rumbo_s: 0.12,
@@ -52,9 +52,9 @@ CONFIG.naves = {
     modelo: {
       arquitectura: "condor_toberas",
       esquema: { patron: "camuflaje", franja: "#46525e" },
-      escala: 1.02, largo_fuselaje_m: 0.68, ancho_fuselaje_m: 0.145,
-      envergadura_ala_m: 0.54, diedro_grados: -9,
-      ducto_radio_m: 0.033, ducto_alto_m: 0.074, inclinacion_ducto_max_grados: 90,
+      escala: 1.06, largo_fuselaje_m: 0.68, ancho_fuselaje_m: 0.145,
+      envergadura_ala_m: 0.60, diedro_grados: -9,
+      ducto_radio_m: 0.025, ducto_alto_m: 0.052, inclinacion_ducto_max_grados: 90,
       color_casco: "#94a6b5", color_oscuro: "#141b22", color_acento: "#ffb347", color_estela: "#ff9d42"
     }
   },
@@ -110,7 +110,7 @@ CONFIG.naves = {
       esquema: { patron: "bandas", franja: "#13807b" },
       escala: 0.98, largo_fuselaje_m: 0.66, ancho_fuselaje_m: 0.12,
       envergadura_ala_m: 0.56, alas_x: true, diedro_grados: 21,
-      ducto_radio_m: 0.072, ducto_alto_m: 0.058, inclinacion_ducto_max_grados: 82,
+      ducto_radio_m: 0.032, ducto_alto_m: 0.095, inclinacion_ducto_max_grados: 82,
       color_casco: "#d6e3e2", color_oscuro: "#182224", color_acento: "#3fd0c9", color_estela: "#7effc4"
     }
   },
@@ -138,7 +138,7 @@ CONFIG.naves = {
       esquema: { patron: "garra", franja: "#c8323c" },
       escala: 0.94, largo_fuselaje_m: 0.64, ancho_fuselaje_m: 0.105,
       envergadura_ala_m: 0.50, alas_x: false, diedro_grados: 4,
-      ducto_radio_m: 0.074, ducto_alto_m: 0.054, inclinacion_ducto_max_grados: 85,
+      ducto_radio_m: 0.038, ducto_alto_m: 0.105, inclinacion_ducto_max_grados: 85,
       color_casco: "#262c36", color_oscuro: "#0c0f14", color_acento: "#ff6b5e", color_estela: "#ffb347"
     }
   },
@@ -162,12 +162,12 @@ CONFIG.naves = {
     escaner: { alcance_m: 45, semiangulo_grados: 18, tiempo_marcado_s: 0.34, potencia_W: 45 },
     sonido: { frecuencia_min_Hz: 85, frecuencia_max_Hz: 230 },
     modelo: {
-      arquitectura: "topo_acorazado", palas: 5, palas_forma: "trapecio", palas_color: "#2a2418",
-      esquema: { patron: "peligro", franja: "#17130c" },
-      escala: 1.08, largo_fuselaje_m: 0.70, ancho_fuselaje_m: 0.165,
-      envergadura_ala_m: 0.60, alas_x: true, diedro_grados: 18,
-      ducto_radio_m: 0.082, ducto_alto_m: 0.068, inclinacion_ducto_max_grados: 74,
-      color_casco: "#dfa83c", color_oscuro: "#211c14", color_acento: "#ffe14a", color_estela: "#ffd27a"
+      arquitectura: "topo_acorazado", palas: 14, palas_forma: "turbina",
+      esquema: { patron: "peligro", franja: "#d99b26" },
+      escala: 1.06, largo_fuselaje_m: 0.74, ancho_fuselaje_m: 0.16,
+      envergadura_ala_m: 0.64, alas_x: false, diedro_grados: -5,
+      ducto_radio_m: 0.036, ducto_alto_m: 0.098, inclinacion_ducto_max_grados: 82,
+      color_casco: "#3e4640", color_oscuro: "#121614", color_acento: "#ffbe3b", color_estela: "#ffb347"
     }
   },
   titan: {
@@ -196,6 +196,34 @@ CONFIG.naves = {
       envergadura_ala_m: 0.60, alas_x: false, diedro_grados: -3,
       ducto_radio_m: 0.062, ducto_alto_m: 0.135, inclinacion_ducto_max_grados: 82,
       color_casco: "#4f6b3a", color_oscuro: "#151a10", color_acento: "#b6ff3b", color_estela: "#c8ff7a"
+    }
+  },
+  espectro: {
+    nombre: "Espectro",
+    rol: "Bombardero Furtivo · Ala Volante",
+    uso: "Ala volante furtiva estilo B-2 con borde de salida en dientes de sierra, tomas dorsales y propulsores integrados.",
+    dificultad: 2,
+    masa_kg: 1.72, empuje_peso: 2.85, inclinacion_max_grados: 36,
+    tau_actitud_s: 0.105, giro_actitud_max_grados_s: 320, tau_motor_s: 0.075, tau_rumbo_s: 0.14,
+    aceleracion_mando_m_s2: { adelante: 11.8, lateral: 6.4, vertical: 6.0 },
+    freno_asistido_1_s: 1.0, cd_a_m2: 0.032, arrastre_lineal_N_s_m: 0.16,
+    ala: {
+      superficie_m2: 0.17, cl_max: 1.26, alargamiento: 4.6,
+      velocidad_transicion_m_s: 4.5, velocidad_ala_plena_m_s: 12.0, sustentacion_max_g: 1.5,
+      inclinacion_max_crucero_grados: 68, amortiguacion_lateral_1_s: 2.1, alabeo_gira_grados_s: 56
+    },
+    bateria_Wh: 135, duracion_estacionario_min: 7.0, potencia_auxiliar_W: 12, radio_choque_m: 0.36,
+    apuntado: { giro_max_grados_s: 195, cabeceo_max_grados_s: 145, expo: 0.44 },
+    arma: { cadencia_disparos_s: 4.8, velocidad_proyectil_m_s: 78, dano: 2.4, energia_disparo_Wh: 0.075, vida_proyectil_s: 1.4 },
+    escaner: { alcance_m: 44, semiangulo_grados: 16, tiempo_marcado_s: 0.36, potencia_W: 42 },
+    sonido: { frecuencia_min_Hz: 115, frecuencia_max_Hz: 340 },
+    modelo: {
+      arquitectura: "b2_espectro",
+      esquema: { patron: "furtivo", franja: "#2e3642" },
+      escala: 1.04, largo_fuselaje_m: 0.44, ancho_fuselaje_m: 0.15,
+      envergadura_ala_m: 0.84, alas_x: false, diedro_grados: 0,
+      ducto_radio_m: 0.024, ducto_alto_m: 0.052, inclinacion_ducto_max_grados: 85,
+      color_casco: "#1c2129", color_oscuro: "#0a0d12", color_acento: "#38b6ff", color_estela: "#38b6ff"
     }
   }
 };

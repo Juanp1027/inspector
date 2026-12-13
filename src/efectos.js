@@ -16,8 +16,55 @@ TH.Efectos = (function () {
 
     const fx = {
       pts, pos, col, vel: new Float32Array(N * 3), vida: new Float32Array(N), vida0: new Float32Array(N), c0: new Float32Array(N * 3),
-      N, i: 0, flashes: [], ondas: [], escombros: [], balas: [], misiles: [], polvo: null
+      N, i: 0, flashes: [], ondas: [], escombros: [], balas: [], misiles: [], polvo: null, bolas: [], luzExp: null, luzExpT: 0, luzExpT0: 0.35
     };
+
+    // 1b. Bolas de fuego volumétricas GLSL (explosiones cinematográficas con turbulencia de plasma, núcleo blanco-dorado y humo)
+    const geoBola = new THREE.SphereGeometry(1, 24, 18);
+    const vsBola = `
+      varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      uniform float uU, uSem;
+      float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      void main() {
+        vec3 p = position;
+        // deformación turbulenta al expandirse la bola de fuego
+        float disp = sin(p.x * 5.0 + uSem) * cos(p.y * 5.0 - uU * 6.0) * sin(p.z * 5.0 + uSem * 1.7);
+        p += normal * disp * (0.18 + 0.28 * uU);
+        vP = p;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }`;
+    const fsBola = `
+      varying vec3 vN; varying vec3 vV; varying vec3 vP;
+      uniform float uU, uSem; uniform vec3 uCol;
+      void main() {
+        float fres = clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0);
+        float turb = 0.5 + 0.5 * sin(vP.x * 7.0 + uSem + uU * 5.0) * cos(vP.y * 7.0 - uU * 4.0) * sin(vP.z * 7.0 + uSem);
+        // Evolución térmica real: blanco incandescente -> dorado/naranja fuego -> rojo brasa -> humo oscuro disipándose
+        vec3 cNuc = vec3(1.0, 0.98, 0.88);
+        vec3 cFuego = mix(vec3(1.0, 0.42, 0.08), uCol, 0.35);
+        vec3 cBrasa = vec3(0.55, 0.08, 0.02);
+        vec3 col = mix(cNuc, cFuego, smoothstep(0.05, 0.45, uU + (1.0 - fres) * 0.45));
+        col = mix(col, cBrasa, smoothstep(0.45, 0.88, uU + turb * 0.35));
+        float borde = pow(fres, 0.75 + uU * 1.4);
+        float fade = pow(clamp(1.0 - uU, 0.0, 1.0), 1.25) * smoothstep(0.0, 0.06, uU + 0.05);
+        float a = borde * fade * (0.68 + 0.32 * turb);
+        gl_FragColor = vec4(col, clamp(a, 0.0, 0.96));
+      }`;
+    for (let k = 0; k < 12; k++) {
+      const matB = new THREE.ShaderMaterial({
+        uniforms: { uU: { value: 0 }, uSem: { value: k * 3.7 }, uCol: { value: new THREE.Color(0xff6b2b) } },
+        vertexShader: vsBola, fragmentShader: fsBola,
+        transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.FrontSide
+      });
+      const mb = new THREE.Mesh(geoBola, matB); mb.visible = false; scene.add(mb);
+      fx.bolas.push({ m: mb, mat: matB, t: 0, t0: 0.55, rMax: 3.0 });
+    }
+    // Luz puntual dinámica para iluminar el terreno y la nave con cada explosión
+    fx.luzExp = new THREE.PointLight(0xff8838, 0, 55, 1.6);
+    scene.add(fx.luzExp);
 
     // 2. Destellos puntuales
     for (let k = 0; k < 12; k++) {
@@ -124,6 +171,35 @@ TH.Efectos = (function () {
     }
   }
 
+  // Explosión cinematográfica multicapa: bola de fuego volumétrica GLSL + flash de luz dinámica + onda + escombros + chispas
+  function explosion(fx, p, radio, color, dir) {
+    const r = radio || 2.8, col = color || "#ff6b2b";
+    const b = fx.bolas.find(x => x.t <= 0) || fx.bolas[0];
+    b.m.position.copy(p); b.rMax = r; b.t = b.t0 = 0.48 + Math.min(0.45, r * 0.05);
+    b.mat.uniforms.uCol.value.set(col); b.mat.uniforms.uSem.value = Math.random() * 20;
+    b.mat.uniforms.uU.value = 0; b.m.scale.setScalar(0.25); b.m.visible = true;
+    // Segunda bola secundaria descentrada para volumen orgánico en explosiones medianas/grandes
+    if (r >= 2.2) {
+      const b2 = fx.bolas.find(x => x !== b && x.t <= 0);
+      if (b2) {
+        b2.m.position.copy(p).add(new V((Math.random() - 0.5) * r * 0.45, (Math.random() - 0.5) * r * 0.45, (Math.random() - 0.5) * r * 0.45));
+        b2.rMax = r * 0.72; b2.t = b2.t0 = b.t0 * 1.18;
+        b2.mat.uniforms.uCol.value.set("#ff9a2e"); b2.mat.uniforms.uSem.value = Math.random() * 20;
+        b2.mat.uniforms.uU.value = 0; b2.m.scale.setScalar(0.2); b2.m.visible = true;
+      }
+    }
+    if (fx.luzExp) {
+      fx.luzExp.position.copy(p); fx.luzExp.color.set(col).lerp(_c.set("#ffaa44"), 0.55);
+      fx.luzExp.intensity = Math.min(18, 4.5 + r * 2.0);
+      fx.luzExpT = fx.luzExpT0 = 0.36;
+    }
+    destello(fx, p, "#fff4d6", r * 1.9, 0.22);
+    onda(fx, p, dir, col, r * 1.9, 0.42);
+    chispas(fx, p, "#ffaa38", Math.min(80, Math.round(18 + r * 8)), 7 + r * 2.2, 0.65);
+    chispas(fx, p, col, Math.min(50, Math.round(10 + r * 5)), 5 + r * 1.6, 0.55);
+    escombros(fx, p, col, Math.min(14, Math.round(5 + r * 1.8)), 6 + r * 1.8, dir);
+  }
+
   function actualizar(fx, dt, camPos, velNave, colorPolvo) {
     for (let i = 0; i < fx.N; i++) {
       if (fx.vida[i] <= 0) continue;
@@ -156,6 +232,21 @@ TH.Efectos = (function () {
       if (o.t <= 0) o.m.visible = false;
     });
 
+    fx.bolas.forEach(b => {
+      if (b.t <= 0) return;
+      b.t -= dt;
+      const u = 1 - Math.max(0, b.t / b.t0);
+      b.mat.uniforms.uU.value = u;
+      b.m.scale.setScalar(0.25 + b.rMax * (1 - Math.pow(1 - u, 2.6)));
+      b.m.rotation.y += dt * 1.4;
+      if (b.t <= 0) b.m.visible = false;
+    });
+    if (fx.luzExp && fx.luzExpT > 0) {
+      fx.luzExpT = Math.max(0, fx.luzExpT - dt);
+      fx.luzExp.intensity *= Math.pow(fx.luzExpT / fx.luzExpT0, 0.35);
+      if (fx.luzExpT <= 0) fx.luzExp.intensity = 0;
+    }
+
     fx.escombros.forEach(e => {
       if (e.t <= 0) return;
       e.t -= dt;
@@ -165,6 +256,7 @@ TH.Efectos = (function () {
       e.m.position.addScaledVector(e.v, dt);
       e.m.rotation.x += e.rv.x * dt; e.m.rotation.y += e.rv.y * dt; e.m.rotation.z += e.rv.z * dt;
       const k = Math.max(0, e.t / e.t0);
+      if (k > 0.35 && Math.random() < 0.35) chispas(fx, e.m.position, "#ff7b24", 1, 0.8, 0.25);
       if (k < 0.3) e.m.scale.multiplyScalar(0.92);
       if (e.t <= 0) e.m.visible = false;
     });
@@ -191,28 +283,37 @@ TH.Efectos = (function () {
     fx.flashes.forEach(f => { f.t = 0; f.s.visible = false; });
     fx.ondas.forEach(o => { o.t = 0; o.m.visible = false; });
     fx.escombros.forEach(e => { e.t = 0; e.m.visible = false; });
+    fx.bolas.forEach(b => { b.t = 0; b.m.visible = false; });
+    if (fx.luzExp) { fx.luzExp.intensity = 0; fx.luzExpT = 0; }
     fx.balas.forEach(b => { b.vivo = false; b.m.visible = false; });
     fx.misiles.forEach(b => { b.vivo = false; b.m.visible = false; });
   }
 
-  // Líneas de velocidad: trazos finos fijos en el mundo alrededor de la cámara; al pasar rápido se ven como estelas.
+  // Motas de velocidad físicamente lógicas:
+  // - En el vacío (sin aire) NO hay rayas de viento en vuelo normal; solo aparecen trazos cortos durante Hiper-Turbo.
+  // - Con atmósfera (Marte, Cavernas, Titán): motas muy finas y cortas (desenfoque de polvo/niebla real al volar rápido),
+  //   teñidas con el color natural del ambiente (nunca rayas neón largas ni irreales).
   function crearLineas(fx, scene) {
-    const n = 110, pos = new Float32Array(n * 6), base = new Float32Array(n * 3);
+    const n = 75, pos = new Float32Array(n * 6), base = new Float32Array(n * 3);
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.LineBasicMaterial({ color: 0xbfefff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mat = new THREE.LineBasicMaterial({ color: 0xd8d0c8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
     const m = new THREE.LineSegments(g, mat); m.frustumCulled = false; scene.add(m);
-    fx.lineas = { n, pos, base, m, mat, caja: 36, listo: false };
+    fx.lineas = { n, pos, base, m, mat, caja: 42, listo: false };
   }
   const _vd = new THREE.Vector3();
-  function velocidad(fx, camPos, vVec, k, color) {
+  function velocidad(fx, camPos, vVec, k, color, enHiper) {
     if (!fx.lineas) return;
     const L = fx.lineas, B = L.caja, B2 = B / 2;
+    const vac = !!(TH.Entorno && TH.Entorno.vacio);
+    // Sin aire no hay flujo aerodinámico: solo en Hiper-Turbo se ven trazos de salto
+    const eff = enHiper ? 0.85 : (vac ? 0 : TH.sstep(0.45, 1.0, k) * 0.24);
     if (!L.listo) { for (let i = 0; i < L.n * 3; i++) L.base[i] = (Math.random() - 0.5) * B + (camPos ? [camPos.x, camPos.y, camPos.z][i % 3] : 0); L.listo = true; }
-    L.mat.opacity = 0.5 * k; L.m.visible = k > 0.02;
+    L.mat.opacity = eff; L.m.visible = eff > 0.015;
     if (!L.m.visible || !camPos) return;
     if (color) L.mat.color.set(color);
     const v = vVec.length() || 1; _vd.copy(vVec).divideScalar(v);
-    const largo = 0.4 + 5.5 * k;
+    // Trazos muy cortos y naturales (0.25–0.9 m de desenfoque real de polvo; más largos solo en Hiper-Turbo)
+    const largo = enHiper ? (1.2 + 2.8 * k) : (0.22 + 0.68 * k);
     for (let i = 0; i < L.n; i++) {
       const j = i * 3;
       for (let a = 0; a < 3; a++) {
@@ -221,10 +322,10 @@ TH.Efectos = (function () {
         if (d > B2) L.base[j + a] -= B; else if (d < -B2) L.base[j + a] += B;
       }
       let x = L.base[j], y = L.base[j + 1], z = L.base[j + 2];
-      // fuera del tubo central donde va la nave (radio 2,2 m alrededor del eje de avance)
+      // mantener despejado el centro de visión alrededor de la nave (radio 4.2 m)
       const rx = x - camPos.x, ry = y - camPos.y, rz = z - camPos.z, ax = rx * _vd.x + ry * _vd.y + rz * _vd.z;
       const px = rx - _vd.x * ax, py = ry - _vd.y * ax, pz = rz - _vd.z * ax, pr = Math.hypot(px, py, pz);
-      if (pr < 2.2) { const f = 2.2 / Math.max(pr, 0.01); x = camPos.x + _vd.x * ax + px * f; y = camPos.y + _vd.y * ax + py * f; z = camPos.z + _vd.z * ax + pz * f; }
+      if (pr < 4.2) { const f = 4.2 / Math.max(pr, 0.01); x = camPos.x + _vd.x * ax + px * f; y = camPos.y + _vd.y * ax + py * f; z = camPos.z + _vd.z * ax + pz * f; }
       const o = i * 6;
       L.pos[o] = x; L.pos[o + 1] = y; L.pos[o + 2] = z;
       L.pos[o + 3] = x - _vd.x * largo; L.pos[o + 4] = y - _vd.y * largo; L.pos[o + 5] = z - _vd.z * largo;
@@ -232,7 +333,7 @@ TH.Efectos = (function () {
     L.m.geometry.attributes.position.needsUpdate = true;
   }
 
-  return { crear, chispas, destello, onda, escombros, actualizar, limpiar, crearLineas, velocidad };
+  return { crear, chispas, destello, onda, escombros, explosion, actualizar, limpiar, crearLineas, velocidad };
 })();
 
 // Postprocesado WebGL propio (Bloom separable de media resolución + ACES Filmic + aberración radial en impacto/hipervelocidad)

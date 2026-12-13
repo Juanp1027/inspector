@@ -202,6 +202,17 @@ TH.HUD = (function () {
       }
     });
 
+    // 5b. Etiquetas discretas sobre los poderes cercanos del mapa (para ubicarlos y cogerlos o dispararles)
+    if (d.proyPod) {
+      d.proyPod.forEach(po => {
+        const op = TH.clamp(1 - (po.d - 45) / 75, 0.25, 0.88);
+        c.save(); c.globalAlpha = op;
+        rombo(c, po.x, po.y, 7.5 * esc, po.col, 1.5);
+        texto(c, po.nom, po.x, po.y - 12 * esc, po.col, 10.5 * esc, "center", 700, false);
+        c.restore();
+      });
+    }
+
     // 6. Textos flotantes 3D limpios (sin jerga confusa)
     if (d.popups) {
       d.popups.forEach(p => {
@@ -250,52 +261,40 @@ TH.HUD = (function () {
       }
     }
 
-    // 8. Módulos Inferiores Biselados (Grandes, tecnológicos, cero cápsulas redondas, con Xbox / PS5 / Teclado)
-    const nMod = 5, gap = 8 * esc;
-    const dockW = Math.min(790 * esc, W - 20);
-    const pillW = (dockW - gap * (nMod - 1)) / nMod, pillH = 52 * esc;
-    const dockX = (W - dockW) / 2, dockY = H - m - pillH;
-
-    // Telemetría de modo híbrido y barra de Supercarga encima de los módulos
-    const barY = dockY - 12 * esc;
+    // 8. Barra inferior minimalista: velocidad/modo a la izquierda, poderes activos al centro (solo mientras duran)
+    //    y misiles a la derecha. Sin módulos pesados ni teclas de poderes (los poderes se cogen y se activan solos).
+    const baseY = H - m - 8 * esc;
     const wAla = s.w || 0;
     const txtVel = `${ar.vel.toFixed(0)} M/S`;
-    texto(c, txtVel, dockX, barY - 5 * esc, wAla > 0.72 ? HC.cyan : "#dbeeff", 13 * esc, "left", 700, false);
-    iconoModo(c, dockX + c.measureText(txtVel).width + 22 * esc, barY - 10 * esc, 9 * esc, wAla);
-    const pctPod = Math.round((ar.poder / ar.poderMax) * 100);
-    texto(c, `CARGA DE PODER ${pctPod}%`, dockX + dockW, barY - 5 * esc, HC.gold, 13 * esc, "right", 700, true);
-    c.fillStyle = "rgba(255,255,255,.14)"; c.fillRect(dockX, barY, dockW, 4 * esc);
-    c.fillStyle = HC.gold; c.fillRect(dockX, barY, dockW * TH.clamp(ar.poder / ar.poderMax, 0, 1), 4 * esc);
+    texto(c, txtVel, m + 4 * esc, baseY - 2 * esc, wAla > 0.72 ? HC.cyan : "#dbeeff", 14.5 * esc, "left", 700, false);
+    iconoModo(c, m + 4 * esc + c.measureText(txtVel).width + 22 * esc, baseY - 7 * esc, 9.5 * esc, wAla);
 
-    const slots = [
-      { par: et.apuntar, nom: "APUNTAR", est: d.apuntandoLT ? "FIJANDO" : "MANTENER", col: HC.amber, ok: true, act: d.apuntandoLT ? 1 : 0 },
-      { par: et.misil,   nom: "MISIL",   est: `×${ar.misiles}`, col: HC.green, ok: ar.misiles > 0, act: 0 },
-      { par: et.escudo,  nom: "ESCUDO",  est: ar.escudo.t > 0 ? `${ar.escudo.t.toFixed(1)}S` : ar.poder >= ar.escudo.costo ? "LISTO" : `${ar.escudo.costo}%`, col: ar.escudo.col, ok: ar.poder >= ar.escudo.costo || ar.escudo.t > 0, act: ar.escudo.t / ar.escudo.dur },
-      { par: et.sobre,   nom: "ATAQUE ×2", est: ar.sobre.t > 0 ? `${ar.sobre.t.toFixed(1)}S` : ar.poder >= ar.sobre.costo ? "LISTO" : `${ar.sobre.costo}%`, col: ar.sobre.col, ok: ar.poder >= ar.sobre.costo || ar.sobre.t > 0, act: ar.sobre.t / ar.sobre.dur },
-      { par: et.hiper,   nom: "HIPER",   est: ar.hiper.t > 0 ? `${ar.hiper.t.toFixed(1)}S` : ar.poder >= ar.hiper.costo ? "LISTO" : `${ar.hiper.costo}%`, col: ar.hiper.col, ok: ar.poder >= ar.hiper.costo || ar.hiper.t > 0, act: ar.hiper.t / ar.hiper.dur }
-    ];
+    // Poderes activos (solo aparecen cuando acabas de coger uno en el mapa, con barra de duración limpia)
+    const activos = [];
+    if (ar.escudo.t > 0) activos.push({ nom: "ESCUDO", t: ar.escudo.t, dur: ar.escudo.dur, col: ar.escudo.col });
+    if (ar.sobre.t > 0)  activos.push({ nom: "ATAQUE ×2", t: ar.sobre.t, dur: ar.sobre.dur, col: ar.sobre.col });
+    if (ar.hiper.t > 0)  activos.push({ nom: "HIPER-TURBO", t: ar.hiper.t, dur: ar.hiper.dur, col: ar.hiper.col });
+    if (activos.length) {
+      const pw = 148 * esc, ph = 28 * esc, gap = 10 * esc;
+      const totW = activos.length * pw + (activos.length - 1) * gap;
+      let ax = (W - totW) / 2, ay = H - m - ph;
+      activos.forEach(ac => {
+        cajaBisel(c, ax, ay, pw, ph, 6 * esc);
+        c.fillStyle = "rgba(6,13,24,.78)"; c.fill();
+        c.strokeStyle = alfa(ac.col, 0.75); c.lineWidth = 1.2; c.stroke();
+        const fr = TH.clamp(ac.t / Math.max(0.1, ac.dur), 0, 1);
+        c.fillStyle = ac.col; c.fillRect(ax + 4 * esc, ay + ph - 3 * esc, (pw - 8 * esc) * fr, 2.5 * esc);
+        texto(c, ac.nom, ax + 10 * esc, ay + 16 * esc, "#ffffff", 11.5 * esc, "left", 700, false);
+        texto(c, `${ac.t.toFixed(1)}S`, ax + pw - 10 * esc, ay + 16 * esc, ac.col, 11.5 * esc, "right", 700, true);
+        ax += pw + gap;
+      });
+    }
 
-    // En celular los poderes van en botones táctiles propios: no se repiten abajo
-    if (et.familia !== "tactil") slots.forEach((sl, i) => {
-      const sx = dockX + i * (pillW + gap), sy = dockY;
-      cajaBisel(c, sx, sy, pillW, pillH, 9 * esc);
-      c.fillStyle = sl.act > 0 ? alfa(sl.col, 0.24) : (sl.ok ? "rgba(6,13,24,.9)" : "rgba(4,8,15,.72)");
-      c.fill();
-      c.strokeStyle = sl.act > 0 ? "#ffffff" : (sl.ok ? sl.col : "rgba(255,255,255,.15)");
-      c.lineWidth = sl.ok ? 1.7 : 1; c.stroke();
-
-      // Barra lateral angular de acento
-      c.fillStyle = sl.ok ? sl.col : "rgba(255,255,255,.18)";
-      c.fillRect(sx, sy + 9 * esc, 3 * esc, pillH - 9 * esc);
-
-      // Las teclas largas («CLIC DER») son más anchas que un botón redondo: el texto se corre según su ancho real
-      const esPlaca = !/^(XBOX_|PS_[XOST]$)/.test(sl.par[1]);
-      const wIns = esPlaca ? Math.max(32 * esc, (sl.par[0].length * 8.4 + 13) * esc) : 28 * esc;
-      insigniaBoton(c, sx + 12 * esc + wIns / 2, sy + pillH / 2, sl.par, esc, sl.ok);
-      const tx = sx + 20 * esc + wIns, maxTw = Math.max(36, pillW - wIns - 25 * esc);
-      texto(c, sl.nom, tx, sy + 22 * esc, sl.ok ? "#ffffff" : "rgba(200,220,235,.45)", 13 * esc, "left", 700, false, maxTw);
-      texto(c, sl.est, tx, sy + 40 * esc, sl.ok ? sl.col : "rgba(200,220,235,.4)", 11.8 * esc, "left", 700, true, maxTw);
-    });
+    // Misiles disponibles a la derecha (discreto)
+    if (et.familia !== "tactil") {
+      const colMis = ar.misiles > 0 ? HC.green : "rgba(200,220,235,.35)";
+      texto(c, `MISIL ×${ar.misiles}  [${et.misil[0]}]`, W - m - 4 * esc, baseY - 2 * esc, colMis, 13.5 * esc, "right", 700, ar.misiles > 0);
+    }
 
     if (d.msg && d.msg.t > 0) {
       c.save(); c.globalAlpha = Math.min(1, d.msg.t * 1.5);
