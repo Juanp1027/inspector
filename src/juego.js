@@ -14,7 +14,7 @@
   let tubo = null, H = null, mod = null, s = null, cn = null, J = null;
   let modHangar = null, hangarYaw = 0.56, hangarPitch = 0.2, hangarZoom = 1.0, arrastrandoHangar = false, prevRX = 0, prevRY = 0;
   let estado = "menu", acc = 0, last = 0, cadT = 0, danoT = 0, hitT = 0, tMenu = 0, alertaT = 0, colaT = 0, tPausa = 0, corredorT = -99;
-  let sacudida = 0, hitstopT = 0, cadenaExp = [], humoT = 0, tapA = -9, tapD = -9;
+  let sacudida = 0, hitstopT = 0, cadenaExp = [], humoT = 0, tapA = -9, tapD = -9, escalaAuto = 1.0, fpsLentoT = 0;
   let bloqueado = false, padVisto = false, firmaUI = "", puntosVis = 0, popups = [], mundoPartida = "";
 
   const sel = {
@@ -93,7 +93,7 @@
 
     luzSol = new THREE.DirectionalLight(0xffffff, 0);
     luzSol.castShadow = true;
-    luzSol.shadow.mapSize.set(2048, 2048);
+    luzSol.shadow.mapSize.set(1024, 1024);
     luzSol.shadow.camera.near = 10; luzSol.shadow.camera.far = 280;
     luzSol.shadow.camera.left = -65; luzSol.shadow.camera.right = 65;
     luzSol.shadow.camera.top = 65; luzSol.shadow.camera.bottom = -65;
@@ -149,7 +149,7 @@
 
   function capturar() { if (estado !== "jugando" || TH.Entrada.esToqueReciente()) return; try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
   function resize() {
-    const W = innerWidth, Hh = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2), rq = TH.Ajustes.ratio();
+    const W = innerWidth, Hh = innerHeight, dpr = Math.min(devicePixelRatio || 1, 2), rq = TH.Ajustes.ratio() * escalaAuto;
     renderer.setPixelRatio(rq); // calidad gráfica elegida en Ajustes (el HUD siempre a resolución completa)
     renderer.setSize(W, Hh); cam.aspect = W / Hh; cam.updateProjectionMatrix();
     TH.Post.resize(post, W, Hh, rq);
@@ -317,6 +317,8 @@
     s.escudoT = 0; s.sobreT = 0; s.hiperT = 0; s.blanco = null; s.apuntandoLT = false; corredorT = -99;
     mod.escudo.visible = false;
     TH.Efectos.limpiar(fx); acc = 0; cadT = 0; danoT = 0; sacudida = 0; hitstopT = 0; cadenaExp = []; humoT = 0; tapA = -9; tapD = -9; s.camPos = null; camEst.h = [];
+    // Precompilar shaders de explosión antes del primer combate para evitar tirones
+    if (fx.bolas && fx.bolas[0]) { fx.bolas[0].m.visible = true; renderer.compile(scene, cam); fx.bolas[0].m.visible = false; }
     estado = "jugando"; mostrar(null); tPausa = performance.now(); TH.Plataforma.evento("inicio");
     flash(`SECTOR 0${mu.nivel} // ${mu.nombre.toUpperCase()}`, mu.color_guia);
   }
@@ -743,8 +745,8 @@
 
       const radioExp = hh.esJefe ? 6.4 : (hh.tipo === "acorazado" ? 4.2 : 2.6);
       TH.Efectos.explosion(fx, hh.centro, radioExp, hh.cfg.color, hh.n);
-      sacudida = Math.min(1.25, sacudida + (hh.esJefe ? 0.95 : (hh.tipo === "acorazado" ? 0.48 : 0.26)));
-      hitstopT = Math.max(hitstopT, hh.esJefe ? 0.085 : (hh.tipo === "acorazado" ? 0.042 : 0.022));
+      sacudida = Math.min(1.25, sacudida + (hh.esJefe ? 0.95 : (hh.tipo === "acorazado" ? 0.45 : 0.22)));
+      if (hh.esJefe) hitstopT = Math.max(hitstopT, 0.045);
       if (hh.esJefe) TH.Sonido.explosion(); else TH.Sonido.destruido(J.racha);
       TH.Entrada.vibrar(hh.esJefe ? 0.95 : 0.36, 0.65, hh.esJefe ? 280 : 95);
 
@@ -847,7 +849,15 @@
         cam.rotation.z += (Math.random() - 0.5) * 0.045 * sacudida * sacudida;
       }
       luzFoco.position.copy(s.rp).addScaledVector(_aim, 0.3); luzFoco.target.position.copy(s.rp).addScaledVector(_aim, 16);
-      luzPunto.position.copy(s.rp); luzPunto.position.y += 0.4;
+      if (fx.luzExp && fx.luzExpT > 0) {
+        luzPunto.position.copy(fx.luzExp.pos);
+        luzPunto.color.copy(fx.luzExp.col);
+        luzPunto.intensity = fx.luzExp.intensity;
+        luzPunto.distance = 48;
+      } else {
+        luzPunto.position.copy(s.rp); luzPunto.position.y += 0.4;
+        luzPunto.color.setHex(0x55f2de); luzPunto.intensity = 1.2; luzPunto.distance = 16;
+      }
       const LZ = C.camara.luces_nave || {};
       luzBorde.intensity = LZ.borde || 1.3; luzBorde.position.copy(s.rp).addScaledVector(_aim, 8); luzBorde.position.y += 3; luzBorde.target.position.copy(s.rp); luzBorde.target.updateMatrixWorld();
       if (luzMotor.userData.cn !== cn) { luzMotor.color.set(cn.modelo.color_estela); luzMotor.userData.cn = cn; }
@@ -1334,7 +1344,13 @@
 
   function loop(t) {
     requestAnimationFrame(loop);
-    const dt = Math.min(C.fisicas.dt_max_cuadro_s, (t - last) / 1000 || 0.016); last = t;
+    const dtReal = (t - last) / 1000 || 0.016;
+    const dt = Math.min(C.fisicas.dt_max_cuadro_s, dtReal); last = t;
+    // Escala adaptativa automática si el equipo baja de ~28 FPS durante el vuelo
+    if (estado === "jugando" && dtReal > 0.036 && dtReal < 0.25 && escalaAuto > 0.66) {
+      fpsLentoT += dtReal;
+      if (fpsLentoT > 1.4) { fpsLentoT = 0; escalaAuto = Math.max(0.65, escalaAuto - 0.17); resize(); }
+    } else if (dtReal < 0.024) { fpsLentoT = Math.max(0, fpsLentoT - dtReal); }
     const inp = TH.Entrada.leer();
     if (inp.pad && !padVisto) { padVisto = true; TH.Sonido.init(); }
     const nuevaFirma = `${inp.modo}_${inp.tipoPad}_${inp.pad ? 1 : 0}`;

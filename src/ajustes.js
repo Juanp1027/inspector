@@ -5,12 +5,12 @@ window.TH = window.TH || {};
 TH.Ajustes = (function () {
   const CLAVE = "th_ajustes";
   const nav = (navigator.language || "es").toLowerCase();
-  const DEF = { idioma: nav.startsWith("es") ? "es" : "en", musica: 7, efectos: 7, calidad: "alta", sens: 1.0, invY: false, dificultad: "normal" };
+  const DEF = { idioma: nav.startsWith("es") ? "es" : "en", musica: 7, efectos: 7, calidad: "media", sens: 1.0, invY: false, dificultad: "normal" };
   let v = Object.assign({}, DEF);
   try { Object.assign(v, JSON.parse(localStorage.getItem(CLAVE) || "{}")); } catch (e) { }
   const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(v)); } catch (e) { } };
 
-  const CAL = ["baja", "media", "alta"], RATIO = { baja: 0.75, media: 1.25, alta: 2 };
+  const CAL = ["baja", "media", "alta"], RATIO = { baja: 0.72, media: 1.0, alta: 1.5 };
   // Dificultad: daño que recibes y cada cuánto disparan los enemigos (más alto = disparan menos seguido)
   const DIF = ["facil", "normal", "dificil"], NOM_DIF = { facil: "FÁCIL", normal: "NORMAL", dificil: "DIFÍCIL" };
   const FACT = { facil: { dano: 0.6, cad: 1.35, puntos: 0.8 }, normal: { dano: 1, cad: 1, puntos: 1 }, dificil: { dano: 1.4, cad: 0.78, puntos: 1.3 } };

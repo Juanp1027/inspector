@@ -20,16 +20,14 @@ TH.Efectos = (function () {
     };
 
     // 1b. Bolas de fuego volumétricas GLSL (explosiones cinematográficas con turbulencia de plasma, núcleo blanco-dorado y humo)
-    const geoBola = new THREE.SphereGeometry(1, 24, 18);
+    const geoBola = new THREE.SphereGeometry(1, 14, 10);
     const vsBola = `
       varying vec3 vN; varying vec3 vV; varying vec3 vP;
       uniform float uU, uSem;
-      float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
       void main() {
         vec3 p = position;
-        // deformación turbulenta al expandirse la bola de fuego
         float disp = sin(p.x * 5.0 + uSem) * cos(p.y * 5.0 - uU * 6.0) * sin(p.z * 5.0 + uSem * 1.7);
-        p += normal * disp * (0.18 + 0.28 * uU);
+        p += normal * disp * (0.18 + 0.26 * uU);
         vP = p;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vN = normalize(normalMatrix * normal);
@@ -42,7 +40,6 @@ TH.Efectos = (function () {
       void main() {
         float fres = clamp(abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0);
         float turb = 0.5 + 0.5 * sin(vP.x * 7.0 + uSem + uU * 5.0) * cos(vP.y * 7.0 - uU * 4.0) * sin(vP.z * 7.0 + uSem);
-        // Evolución térmica real: blanco incandescente -> dorado/naranja fuego -> rojo brasa -> humo oscuro disipándose
         vec3 cNuc = vec3(1.0, 0.98, 0.88);
         vec3 cFuego = mix(vec3(1.0, 0.42, 0.08), uCol, 0.35);
         vec3 cBrasa = vec3(0.55, 0.08, 0.02);
@@ -53,7 +50,7 @@ TH.Efectos = (function () {
         float a = borde * fade * (0.68 + 0.32 * turb);
         gl_FragColor = vec4(col, clamp(a, 0.0, 0.96));
       }`;
-    for (let k = 0; k < 12; k++) {
+    for (let k = 0; k < 8; k++) {
       const matB = new THREE.ShaderMaterial({
         uniforms: { uU: { value: 0 }, uSem: { value: k * 3.7 }, uCol: { value: new THREE.Color(0xff6b2b) } },
         vertexShader: vsBola, fragmentShader: fsBola,
@@ -62,9 +59,8 @@ TH.Efectos = (function () {
       const mb = new THREE.Mesh(geoBola, matB); mb.visible = false; scene.add(mb);
       fx.bolas.push({ m: mb, mat: matB, t: 0, t0: 0.55, rMax: 3.0 });
     }
-    // Luz puntual dinámica para iluminar el terreno y la nave con cada explosión
-    fx.luzExp = new THREE.PointLight(0xff8838, 0, 55, 1.6);
-    scene.add(fx.luzExp);
+    // Datos de destello luminoso (reutiliza luzPunto en juego.js sin añadir otra PointLight al shader PBR)
+    fx.luzExp = { pos: new V(), col: new THREE.Color(0xff8838), intensity: 0 };
 
     // 2. Destellos puntuales
     for (let k = 0; k < 12; k++) {
@@ -189,15 +185,15 @@ TH.Efectos = (function () {
       }
     }
     if (fx.luzExp) {
-      fx.luzExp.position.copy(p); fx.luzExp.color.set(col).lerp(_c.set("#ffaa44"), 0.55);
-      fx.luzExp.intensity = Math.min(18, 4.5 + r * 2.0);
-      fx.luzExpT = fx.luzExpT0 = 0.36;
+      fx.luzExp.pos.copy(p); fx.luzExp.col.set(col).lerp(_c.set("#ffaa44"), 0.55);
+      fx.luzExp.intensity = Math.min(12, 3.8 + r * 1.4);
+      fx.luzExpT = fx.luzExpT0 = 0.32;
     }
     destello(fx, p, "#fff4d6", r * 1.9, 0.22);
     onda(fx, p, dir, col, r * 1.9, 0.42);
-    chispas(fx, p, "#ffaa38", Math.min(80, Math.round(18 + r * 8)), 7 + r * 2.2, 0.65);
-    chispas(fx, p, col, Math.min(50, Math.round(10 + r * 5)), 5 + r * 1.6, 0.55);
-    escombros(fx, p, col, Math.min(14, Math.round(5 + r * 1.8)), 6 + r * 1.8, dir);
+    chispas(fx, p, "#ffaa38", Math.min(48, Math.round(14 + r * 5)), 7 + r * 2.2, 0.58);
+    chispas(fx, p, col, Math.min(32, Math.round(8 + r * 3.5)), 5 + r * 1.6, 0.5);
+    escombros(fx, p, col, Math.min(10, Math.round(4 + r * 1.2)), 6 + r * 1.8, dir);
   }
 
   function actualizar(fx, dt, camPos, velNave, colorPolvo) {
@@ -256,7 +252,7 @@ TH.Efectos = (function () {
       e.m.position.addScaledVector(e.v, dt);
       e.m.rotation.x += e.rv.x * dt; e.m.rotation.y += e.rv.y * dt; e.m.rotation.z += e.rv.z * dt;
       const k = Math.max(0, e.t / e.t0);
-      if (k > 0.35 && Math.random() < 0.35) chispas(fx, e.m.position, "#ff7b24", 1, 0.8, 0.25);
+      if (k > 0.35 && Math.random() < 0.14) chispas(fx, e.m.position, "#ff7b24", 1, 0.8, 0.22);
       if (k < 0.3) e.m.scale.multiplyScalar(0.92);
       if (e.t <= 0) e.m.visible = false;
     });
@@ -366,15 +362,14 @@ TH.Post = (function () {
       sc.r = texture2D(tScene, vUv + off).r;
       sc.g = texture2D(tScene, vUv).g;
       sc.b = texture2D(tScene, vUv - off).b;
-      // Desenfoque radial de velocidad: solo en los bordes, el centro (la nave y la mira) queda nítido
-      if (uVel > 0.001) {
-        float m = smoothstep(0.03, 0.25, r2) * uVel;
-        vec3 acc = sc; float ws = 1.0;
-        for (int i = 1; i <= 6; i++) {
-          float f = float(i) / 6.0, w = 1.0 - f * 0.55;
-          acc += texture2D(tScene, vUv - d * f * 0.075 * m).rgb * w; ws += w;
-        }
-        sc = acc / ws;
+      // Desenfoque radial de velocidad ligero (3 muestras en lugar de 6)
+      if (uVel > 0.01) {
+        float m = smoothstep(0.04, 0.26, r2) * uVel;
+        vec3 acc = sc;
+        acc += texture2D(tScene, vUv - d * 0.025 * m).rgb * 0.8;
+        acc += texture2D(tScene, vUv - d * 0.052 * m).rgb * 0.55;
+        acc += texture2D(tScene, vUv - d * 0.08 * m).rgb * 0.35;
+        sc = acc / 2.7;
       }
       vec3 bl = texture2D(tBloom, vUv).rgb;
       vec3 col = aces((sc + bl * uBloom) * uExp);
@@ -392,7 +387,7 @@ TH.Post = (function () {
       const pars = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
       const crearRT = (w, h, msaa) => {
         if (msaa && renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget) {
-          const rt = new THREE.WebGLMultisampleRenderTarget(w, h, pars); rt.samples = 4; return rt;
+          const rt = new THREE.WebGLMultisampleRenderTarget(w, h, pars); rt.samples = 2; return rt;
         }
         return new THREE.WebGLRenderTarget(w, h, pars);
       };
@@ -413,7 +408,7 @@ TH.Post = (function () {
   function resize(st, w, h, dpr) {
     if (!st || !st.ok) return;
     const W = Math.max(4, Math.floor(w * dpr)), H = Math.max(4, Math.floor(h * dpr));
-    const hw = Math.max(2, W >> 1), hh = Math.max(2, H >> 1);
+    const hw = Math.max(2, W >> 2), hh = Math.max(2, H >> 2);
     st.w = hw; st.h = hh;
     st.rtScene.setSize(W, H); st.rtBright.setSize(hw, hh); st.rtBlurA.setSize(hw, hh); st.rtBlurB.setSize(hw, hh);
   }
@@ -421,7 +416,7 @@ TH.Post = (function () {
   function render(st, renderer, scene, cam, warp, vel) {
     if (!st || !st.ok) { renderer.render(scene, cam); return; }
     try {
-      const P = CONFIG.camara.postproceso, rx = P.radio_bloom_px / st.w, ry = P.radio_bloom_px / st.h;
+      const P = CONFIG.camara.postproceso, rx = (P.radio_bloom_px * 1.35) / st.w, ry = (P.radio_bloom_px * 1.35) / st.h;
       renderer.setRenderTarget(st.rtScene); renderer.render(scene, cam);
       st.quad.material = st.mBright; st.mBright.uniforms.tDiffuse.value = st.rtScene.texture;
       renderer.setRenderTarget(st.rtBright); renderer.render(st.scQ, st.camQ);
@@ -430,11 +425,6 @@ TH.Post = (function () {
       st.mBlur.uniforms.tDiffuse.value = st.rtBright.texture; st.mBlur.uniforms.uDir.value.set(rx, 0);
       renderer.setRenderTarget(st.rtBlurA); renderer.render(st.scQ, st.camQ);
       st.mBlur.uniforms.tDiffuse.value = st.rtBlurA.texture; st.mBlur.uniforms.uDir.value.set(0, ry);
-      renderer.setRenderTarget(st.rtBlurB); renderer.render(st.scQ, st.camQ);
-      // Segunda pasada de desenfoque para halo más sedoso
-      st.mBlur.uniforms.tDiffuse.value = st.rtBlurB.texture; st.mBlur.uniforms.uDir.value.set(rx * 1.8, 0);
-      renderer.setRenderTarget(st.rtBlurA); renderer.render(st.scQ, st.camQ);
-      st.mBlur.uniforms.tDiffuse.value = st.rtBlurA.texture; st.mBlur.uniforms.uDir.value.set(0, ry * 1.8);
       renderer.setRenderTarget(st.rtBlurB); renderer.render(st.scQ, st.camQ);
 
       st.quad.material = st.mComp;

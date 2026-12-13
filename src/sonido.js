@@ -372,7 +372,12 @@ TH.Sonido = (function () {
     o.start(t); o.stop(t + dur + 0.02);
   }
 
-  let disparoN = 0, curvaExp = null;
+  let disparoN = 0;
+  const curvasSat = {};
+  function obtenerCurvaSat(k) {
+    const clave = Math.round((k || 3.8) * 10);
+    return curvasSat[clave] || (curvasSat[clave] = curvaSaturacion(clave / 10));
+  }
   function ruidoTech(dur, vol, tipo, f, q, cuando) {
     if (!ctx) return;
     const t = ctx.currentTime + (cuando || 0);
@@ -412,8 +417,7 @@ TH.Sonido = (function () {
     o.type = "sine";
     o.frequency.setValueAtTime(f0, t);
     o.frequency.exponentialRampToValueAtTime(Math.max(18, f1), t + dur);
-    if (!curvaExp) curvaExp = curvaSaturacion(3.8);
-    ws.curve = drive ? curvaSaturacion(drive) : curvaExp;
+    ws.curve = obtenerCurvaSat(drive || 3.8);
     lp.type = "lowpass"; lp.frequency.setValueAtTime(Math.max(140, f0 * 3.2), t);
     lp.frequency.exponentialRampToValueAtTime(Math.max(70, f1 * 2.2), t + dur);
     g.gain.setValueAtTime(0.001, t);
